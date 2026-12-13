@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 
 import { Ticket } from "lucide-react";
 import { PrintArea } from "@/components/common/PrintArea";
 import { LottieAnim } from "@/components/common/LottieAnim";
+import { Coretan } from "@/components/common/Coretan";
 import { Latar3D } from "@/components/kiosk/Latar3D";
 import { ambilNomorAntreanFn } from "@/lib/server-fns";
 import { kunciPerangkat } from "@/lib/antrean";
@@ -186,7 +187,11 @@ function LayarDiam({ onAmbil, busy, reduce, pesan }) {
       ) : (
         <div aria-hidden="true" className="pointer-events-none mt-4 flex flex-col items-center">
           <LottieAnim data={animTangan} diam={reduce} frameDiam={0} className="h-[15vh] w-[13vh]" />
-          <p className="text-3xl font-bold text-teal-100">Sentuh di sini</p>
+          <p className="text-3xl font-bold text-teal-100">
+            <Coretan jenis="underline" warna="#5eead4" tebal={5} padding={4} tunda={600} ulangTiap={6000} diam={reduce}>
+              Sentuh di sini
+            </Coretan>
+          </p>
         </div>
       )}
     </>
@@ -214,17 +219,24 @@ function LayarHasil({ tiket, reduce, onSelesai }) {
       <LottieAnim data={animCentang} loop={false} diam={reduce} className="h-[15vh] w-[15vh]" label="Berhasil" />
       <p className="mt-2 text-3xl font-semibold text-white/90">Nomor Antrean Anda</p>
       <motion.p
-        className="font-mono text-[min(12rem,24vh)] font-black leading-none tracking-tight"
+        className="my-[3vh] font-mono text-[min(11rem,22vh)] font-black leading-none tracking-tight"
         initial={reduce ? { opacity: 0 } : { scale: 0.6, opacity: 0 }}
         animate={reduce ? { opacity: 1 } : { scale: 1, opacity: 1 }}
         transition={reduce ? { duration: 0.2 } : { type: "spring", stiffness: 260, damping: 14, delay: 0.15 }}
       >
-        {tiket.nomor}
+        <Coretan jenis="circle" warna="#5eead4" tebal={6} padding={[2, 40]} tunda={1100} durasi={1000} diam={reduce}>
+          {tiket.nomor}
+        </Coretan>
       </motion.p>
       <p className="mt-2 text-2xl text-white/90">
         {tiket.menunggu_di_depan > 0 ? `${tiket.menunggu_di_depan} antrean di depan Anda` : "Anda antrean berikutnya"}
       </p>
-      <p className="mt-5 text-4xl font-bold">Silakan ambil tiket dan tunggu panggilan</p>
+      <p className="mt-5 text-4xl font-bold">
+        Silakan ambil tiket dan{" "}
+        <Coretan jenis="underline" warna="#ccfbf1" tebal={4} padding={3} tunda={2000} durasi={700} diam={reduce}>
+          tunggu panggilan
+        </Coretan>
+      </p>
       <p className="mt-3 text-2xl text-white/90">
         Diambil {formatTanggal(tiket.waktu_ambil)} · pukul {formatJam(tiket.waktu_ambil)}
       </p>
