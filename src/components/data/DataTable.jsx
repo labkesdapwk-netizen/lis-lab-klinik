@@ -41,6 +41,8 @@ export function DataTable({
   emptyTitle = "Belum ada data",
   emptyText = "",
   actions,
+  /** (terpilih, bersihkan) => tombol aksi massal tambahan di bilah pilihan */
+  bulkActions,
 }) {
   const [sortKey, setSortKey] = useState(null);
   const [sortDir, setSortDir] = useState("asc");
@@ -72,8 +74,7 @@ export function DataTable({
   const slice = urut.slice(mulai, mulai + PER_PAGE);
 
   const terpilih = rows.filter((r) => picked[getRowId(r)]);
-  const semuaHalamanTerpilih =
-    slice.length > 0 && slice.every((r) => picked[getRowId(r)]);
+  const semuaHalamanTerpilih = slice.length > 0 && slice.every((r) => picked[getRowId(r)]);
 
   function toggleSemua() {
     const next = { ...picked };
@@ -114,8 +115,6 @@ export function DataTable({
     }
     setPage(1);
   }
-
-  const persen = total ? Math.round(((mulai + slice.length) / total) * 100) : 0;
 
   return (
     <div className="dt-card">
@@ -175,13 +174,10 @@ export function DataTable({
       {terpilih.length ? (
         <div className="dt-bulk">
           <span className="dt-bulk-n">{terpilih.length} baris dipilih</span>
-          <button
-            type="button"
-            className="dt-bulk-clear"
-            onClick={() => setPicked({})}
-          >
+          <button type="button" className="dt-bulk-clear" onClick={() => setPicked({})}>
             Bersihkan
           </button>
+          {bulkActions ? bulkActions(terpilih, () => setPicked({})) : null}
           <button type="button" className="dt-export" onClick={() => ekspor(terpilih)}>
             <span>
               <Download aria-hidden="true" />
@@ -226,8 +222,8 @@ export function DataTable({
                     c.align === "right"
                       ? "dt-cell-right"
                       : c.align === "center"
-                      ? "dt-cell-center"
-                      : "";
+                        ? "dt-cell-center"
+                        : "";
                   return (
                     <th
                       key={c.key}
@@ -282,7 +278,7 @@ export function DataTable({
                           c.numeric && "dt-mono"
                         )}
                       >
-                        {c.render ? c.render(row) : row[c.key] ?? "—"}
+                        {c.render ? c.render(row) : (row[c.key] ?? "—")}
                       </td>
                     ))}
                   </tr>
@@ -297,9 +293,6 @@ export function DataTable({
         <div className="dt-foot">
           <span className="dt-range">
             Menampilkan {mulai + 1}–{mulai + slice.length} dari {total}
-          </span>
-          <span className="dt-meter" aria-hidden="true">
-            <span style={{ width: `${persen}%` }} />
           </span>
           <div className="dt-pager">
             <button

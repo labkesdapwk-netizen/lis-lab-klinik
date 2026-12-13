@@ -1,41 +1,38 @@
 import { STATUS_SIAP_PERIKSA, tanpaSpesimen } from "@/lib/spesimen";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ClipboardCheck } from "lucide-react";
+import { ClipboardCheck, FileUp, Printer } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTable } from "@/components/data/DataTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Field, Input, Select } from "@/components/common/Field";
+import { PrintArea } from "@/components/common/PrintArea";
 import { Button } from "@/components/ui/button";
+import { ImporHasilAlat } from "@/components/hasil/ImporHasilAlat";
 import { daftarAktif } from "@/lib/lab-api";
-import { formatTanggalWaktu, hariIniJakarta } from "@/lib/format";
+import { formatJamMenit, formatTanggal, formatTanggalWaktu, hariIniJakarta } from "@/lib/format";
 import { urutkanOrder } from "@/lib/order-meta";
 import { namaBersapaan } from "@/lib/pasien";
+import { useAuth } from "@/lib/AuthContext";
+import { canInputHasil } from "@/lib/roles";
+import {
+  BAGIAN,
+  TAB_WORKLIST,
+  kodeBagian,
+  masukTab,
+  progresBagian,
+  ringkasPemeriksaan,
+  statusTat,
+  targetTat,
+  teksDurasi,
+  urutItem,
+} from "@/lib/worklist";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/worklist")({
   component: WorklistPage,
   head: () => ({ meta: [{ title: "Worklist Hasil · LIS Labkes Purwakarta" }] }),
 });
-
-const BAGIAN = [
-  "Hematologi",
-  "Kimia Klinik",
-  "Urinalisis",
-  "Feses",
-  "Imunoserologi",
-  "Molekuler",
-  "Mikrobiologi",
-  "Toksikologi",
-  "Pemeriksaan Umum",
-];
-
-const STATUS = [
-  { key: "all", label: "Semua" },
-  { key: "belum", label: "Belum diisi" },
-  { key: "diperiksa", label: "Diperiksa" },
-  { key: "diverifikasi", label: "Diverifikasi" },
-  { key: "divalidasi", label: "Divalidasi" },
-];
 
 function geser(tgl, hari) {
   const d = new Date(`${tgl}T00:00:00Z`);
@@ -43,19 +40,98 @@ function geser(tgl, hari) {
   return d.toISOString().slice(0, 10);
 }
 
-function hasilUntuk(hasilMap, itemId) {
-  return hasilMap.get(itemId) || null;
+/** Pilihan bagian terakhir diingat per pengguna (analis hematologi tidak perlu memilih ulang). */
+function kunciBagian(user) {
+  return `lis.worklist.bagian.${user?.email || "anon"}`;
+}
+
+function waktuSingkat(iso) {
+  if (!iso) return "—";
+  return formatTanggal(iso) === formatTanggal(new Date().toISOString())
+    ? formatJamMenit(iso)
+    : `${formatTanggal(iso).slice(0, 5)} ${formatJamMenit(iso)}`;
+}
+
+const WARNA_TAT = {
+  aman: "text-muted-foreground",
+  dekat: "rounded bg-amber-100 px-1 font-semibold text-amber-900",
+  lewat: "rounded bg-red-100 px-1 font-bold text-red-800",
+};
+
+/** Lembar kerja cetak (A4) untuk order terpilih: tes per bagian + kolom hasil kosong. */
+function LembarKerja({ rows, tes }) {
+  return (
+    <div className="mx-auto w-full max-w-[186mm] bg-white text-[11px] text-black">
+      <h1 className="mb-2 text-center text-[13px] font-bold uppercase">Lembar kerja pemeriksaan</h1>
+      <p className="mb-3 text-center text-[10px]">
+        Dicetak {formatTanggalWaktu(new Date().toISOString())} · {rows.length} order
+      </p>
+      {rows.map((r) => (
+        <div key={r.id} className="mb-3 break-inside-avoid border border-black p-2">
+          <p className="font-bold">
+            <span className="tnum">{r.no_lab}</span> · {r.nama_pasien} ·{" "}
+            <span className="tnum">{r.no_rm}</span>
+            {r.prioritas === "cito" ? " · CITO" : ""}
+          </p>
+          <table className="mt-1 w-full border-collapse">
+            <thead>
+              <tr className="border-b border-black text-left">
+                <th className="w-[14mm]">Bagian</th>
+                <th>Pemeriksaan</th>
+                <th className="w-[40mm]">Hasil</th>
+                <th className="w-[24mm]">Satuan</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.tampilItem.map((i) => (
+                <tr key={i.id} className="border-b border-dotted border-slate-400">
+                  <td>{kodeBagian(i.bagian)}</td>
+                  <td>{i.test_nama}</td>
+                  <td />
+                  <td>{tes[i.test_kode]?.satuan || ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function WorklistPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const bolehInput = canInputHasil(user);
   const [from, setFrom] = useState(() => geser(hariIniJakarta(), -6));
   const [to, setTo] = useState(() => hariIniJakarta());
-  const [bagian, setBagian] = useState("all");
-  const [status, setStatus] = useState("all");
+  const [bagian, setBagianState] = useState("all");
+  const [tab, setTab] = useState("perlu");
   const [q, setQ] = useState("");
   const [rows, setRows] = useState([]);
+  const [tes, setTes] = useState({});
   const [loading, setLoading] = useState(true);
+  const [sekarang, setSekarang] = useState(() => Date.now());
+  const [impor, setImpor] = useState(false);
+  const [cetak, setCetak] = useState(null);
+
+  useEffect(() => {
+    try {
+      const v = window.localStorage.getItem(kunciBagian(user));
+      if (v) setBagianState(v);
+    } catch {
+      /* abaikan */
+    }
+  }, [user]);
+
+  function setBagian(v) {
+    setBagianState(v);
+    try {
+      window.localStorage.setItem(kunciBagian(user), v);
+    } catch {
+      /* abaikan */
+    }
+  }
 
   const muat = useCallback(async () => {
     setLoading(true);
@@ -75,6 +151,11 @@ function WorklistPage() {
         daftarAktif("Specimen", { order_id: { $in: ids } }, { sort: "created_date", limit: 1000 }),
         daftarAktif("Result", { order_id: { $in: ids } }, { sort: "-versi", limit: 1000 }),
       ]);
+      const kode = [...new Set(items.map((i) => i.test_kode).filter(Boolean))];
+      const daftarTes = kode.length
+        ? await daftarAktif("Test", { kode: { $in: kode } }, { limit: 1000 }).catch(() => [])
+        : [];
+      const petaTes = Object.fromEntries(daftarTes.map((t) => [t.kode, t]));
 
       const hasilMap = new Map();
       results
@@ -86,31 +167,35 @@ function WorklistPage() {
 
       const paket = orders
         .map((order) => {
-          const jenisTerima = new Set(
-            specimens
-              .filter(
-                (s) =>
-                  s.order_id === order.id &&
-                  (s.status === "diterima" || s.status === "dibuang")
-              )
-              .map((s) => s.jenis_spesimen)
+          const diterima = specimens.filter(
+            (s) => s.order_id === order.id && (s.status === "diterima" || s.status === "dibuang")
           );
+          const jenisTerima = new Set(diterima.map((s) => s.jenis_spesimen));
           // Pemeriksaan langsung (tanpa spesimen) siap dikerjakan begitu order dibayar.
           const siapLangsung = STATUS_SIAP_PERIKSA.includes(order.status);
-          const milik = items.filter(
-            (i) =>
-              i.order_id === order.id &&
-              (tanpaSpesimen(i.jenis_spesimen)
-                ? siapLangsung
-                : jenisTerima.has(i.jenis_spesimen) || (!i.jenis_spesimen && jenisTerima.size > 0))
-          );
+          const milik = items
+            .filter(
+              (i) =>
+                i.order_id === order.id &&
+                (tanpaSpesimen(i.jenis_spesimen)
+                  ? siapLangsung
+                  : jenisTerima.has(i.jenis_spesimen) ||
+                    (!i.jenis_spesimen && jenisTerima.size > 0))
+            )
+            .sort(urutItem(petaTes));
           if (!milik.length) return null;
-          return { ...order, daftarItem: milik, hasilMap };
+          const waktuTerima = diterima
+            .map((s) => s.waktu_terima)
+            .filter(Boolean)
+            .sort()[0];
+          return { ...order, daftarItem: milik, hasilMap, waktuTerima: waktuTerima || "" };
         })
         .filter(Boolean)
         .sort(urutkanOrder);
 
+      setTes(petaTes);
       setRows(paket);
+      setSekarang(Date.now());
     } finally {
       setLoading(false);
     }
@@ -120,61 +205,73 @@ function WorklistPage() {
     muat();
   }, [muat]);
 
+  // TAT berjalan: segarkan tampilan tiap menit.
+  useEffect(() => {
+    const t = setInterval(() => setSekarang(Date.now()), 60000);
+    return () => clearInterval(t);
+  }, []);
+
   const kandidat = useMemo(
     () =>
-      rows.map((row) => ({
-        ...row,
-        tampilItem: row.daftarItem.filter((i) => bagian === "all" || i.bagian === bagian),
-      })),
+      rows
+        .map((row) => ({
+          ...row,
+          tampilItem: row.daftarItem.filter((i) => bagian === "all" || i.bagian === bagian),
+        }))
+        .filter((row) => row.tampilItem.length > 0),
     [rows, bagian]
   );
 
   const tampil = useMemo(() => {
     const kata = q.trim().toLowerCase();
     return kandidat
-      .map((row) => ({
-        ...row,
-        tampilItem: row.tampilItem.filter((i) => {
-          if (status === "all") return true;
-          const h = hasilUntuk(row.hasilMap, i.id);
-          return status === "belum" ? !h : h?.status === status;
-        }),
-      }))
-      .filter((row) => row.tampilItem.length > 0)
+      .filter((row) => masukTab(row.tampilItem, row.hasilMap, tab))
       .filter((row) => {
         if (!kata) return true;
         return [row.no_lab, row.nama_pasien, row.no_rm].some((v) =>
-          String(v || "").toLowerCase().includes(kata)
+          String(v || "")
+            .toLowerCase()
+            .includes(kata)
         );
       });
-  }, [kandidat, status, q]);
+  }, [kandidat, tab, q]);
 
-  const hitung = useCallback(
-    (key) => {
-      let n = 0;
-      kandidat.forEach((row) => {
-        row.tampilItem.forEach((i) => {
-          const h = hasilUntuk(row.hasilMap, i.id);
-          if (key === "all") n += 1;
-          else if (key === "belum" && !h) n += 1;
-          else if (h?.status === key) n += 1;
-        });
-      });
-      return n;
-    },
+  const jumlahTab = useMemo(
+    () =>
+      Object.fromEntries(
+        TAB_WORKLIST.map((t) => [
+          t.key,
+          kandidat.filter((r) => masukTab(r.tampilItem, r.hasilMap, t.key)).length,
+        ])
+      ),
     [kandidat]
   );
+  const hasilBelum = tampil.reduce(
+    (n, r) => n + r.tampilItem.filter((i) => !r.hasilMap.get(i.id)).length,
+    0
+  );
+
+  function bukaInput(r) {
+    navigate({ to: "/input-hasil/$orderId", params: { orderId: r.id } });
+  }
 
   const columns = [
     {
       key: "no_lab",
-      header: "No. lab",
+      header: "Order",
       sortable: true,
       sortValue: (r) => r.no_lab,
+      width: 150,
+      exportValue: (r) => r.no_lab,
       render: (r) => (
-        <div className="space-y-0.5">
-          <p className="tnum font-semibold">{r.no_lab}</p>
-          {r.prioritas === "cito" ? <StatusBadge tone="red">Cito</StatusBadge> : null}
+        <div className="space-y-0.5 whitespace-nowrap">
+          <p className="tnum flex items-center gap-1 font-semibold">
+            {r.no_lab}
+            {r.prioritas === "cito" ? <StatusBadge tone="red">CITO</StatusBadge> : null}
+          </p>
+          <p className="tnum text-[11px] text-muted-foreground">
+            Minta {waktuSingkat(r.tgl_permintaan)}
+          </p>
         </div>
       ),
     },
@@ -183,76 +280,105 @@ function WorklistPage() {
       header: "Pasien",
       sortable: true,
       sortValue: (r) => r.nama_pasien,
+      exportValue: (r) => `${r.nama_pasien} (${r.no_rm || "-"})`,
       render: (r) => (
-        <div className="min-w-0">
+        <div className="min-w-0 max-w-[200px]">
           <p className="truncate font-semibold">{namaBersapaan(r)}</p>
           <p className="tnum truncate text-[11px] text-muted-foreground">{r.no_rm}</p>
         </div>
       ),
     },
     {
-      key: "bagian",
-      header: "Bagian",
-      render: (r) => (
-        <span className="block max-w-[150px] truncate">
-          {[...new Set(r.tampilItem.map((i) => i.bagian).filter(Boolean))].join(", ") || "—"}
-        </span>
-      ),
-    },
-    {
       key: "tes",
       header: "Pemeriksaan",
-      render: (r) => (
-        <div className="min-w-0">
-          <p className="text-[12px] font-semibold">{r.tampilItem.length} tes</p>
-          <p className="truncate text-[11px] text-muted-foreground">
-            {r.tampilItem.map((i) => i.test_nama).join(", ")}
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: "progres",
-      header: "Progres",
+      exportValue: (r) => r.tampilItem.map((i) => i.test_nama).join(", "),
       render: (r) => {
-        const belum = r.tampilItem.filter((i) => !hasilUntuk(r.hasilMap, i.id)).length;
-        const diperiksa = r.tampilItem.filter(
-          (i) => hasilUntuk(r.hasilMap, i.id)?.status === "diperiksa"
-        ).length;
-        const verif = r.tampilItem.filter(
-          (i) => hasilUntuk(r.hasilMap, i.id)?.status === "diverifikasi"
-        ).length;
-        const valid = r.tampilItem.filter(
-          (i) => hasilUntuk(r.hasilMap, i.id)?.status === "divalidasi"
-        ).length;
+        const ringkas = ringkasPemeriksaan(r.tampilItem);
+        const rincian = progresBagian(r.tampilItem, r.hasilMap)
+          .map(
+            (p) =>
+              `${p.bagian}: ${r.tampilItem
+                .filter((i) => (i.bagian || "Lainnya") === p.bagian)
+                .map((i) => i.test_nama)
+                .join(", ")}`
+          )
+          .join("\n");
         return (
-          <div className="flex flex-wrap gap-1">
-            {belum ? <StatusBadge tone="gray">{belum} belum</StatusBadge> : null}
-            {diperiksa ? <StatusBadge tone="yellow">{diperiksa} diperiksa</StatusBadge> : null}
-            {verif ? <StatusBadge tone="blue">{verif} verifikasi</StatusBadge> : null}
-            {valid ? <StatusBadge tone="green">{valid} validasi</StatusBadge> : null}
+          <div className="min-w-0 max-w-[340px]" title={rincian}>
+            <p className="truncate text-[12px]">{ringkas.map((x) => x.label).join(" · ")}</p>
+            <p className="tnum text-[11px] text-muted-foreground">
+              {r.tampilItem.length} tes · diterima {waktuSingkat(r.waktuTerima)}
+            </p>
           </div>
         );
       },
     },
     {
-      key: "tgl_permintaan",
-      header: "Permintaan",
+      key: "progres",
+      header: "Progres",
+      exportValue: (r) =>
+        progresBagian(r.tampilItem, r.hasilMap)
+          .map((p) => `${p.kode} ${p.terisi}/${p.total}`)
+          .join(" · "),
+      render: (r) => (
+        <div className="flex flex-wrap gap-1">
+          {progresBagian(r.tampilItem, r.hasilMap).map((p) => (
+            <span
+              key={p.bagian}
+              title={`${p.bagian}: ${p.terisi} dari ${p.total} terisi, ${p.valid} divalidasi`}
+              className={cn(
+                "tnum inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-semibold",
+                p.valid === p.total
+                  ? "border-green-300 bg-green-50 text-green-800"
+                  : p.terisi === p.total
+                    ? "border-sky-300 bg-sky-50 text-sky-800"
+                    : p.terisi
+                      ? "border-amber-300 bg-amber-50 text-amber-900"
+                      : "border-border bg-muted text-muted-foreground"
+              )}
+            >
+              {p.kode} {p.terisi}/{p.total}
+            </span>
+          ))}
+        </div>
+      ),
+    },
+    {
+      key: "tat",
+      header: "TAT",
       sortable: true,
-      sortValue: (r) => r.tgl_permintaan,
-      render: (r) => <span className="tnum">{formatTanggalWaktu(r.tgl_permintaan)}</span>,
+      sortValue: (r) => (r.waktuTerima ? -new Date(r.waktuTerima).getTime() : 0),
+      exportValue: (r) =>
+        r.waktuTerima ? teksDurasi((sekarang - new Date(r.waktuTerima).getTime()) / 60000) : "",
+      render: (r) => {
+        if (masukTab(r.tampilItem, r.hasilMap, "selesai")) {
+          return <span className="text-[11px] text-green-700">Selesai</span>;
+        }
+        if (!r.waktuTerima) return <span className="text-[11px] text-muted-foreground">—</span>;
+        const menit = (sekarang - new Date(r.waktuTerima).getTime()) / 60000;
+        const target = targetTat(r.tampilItem, tes, r.prioritas);
+        const st = statusTat(menit, target);
+        return (
+          <span
+            className={cn("tnum whitespace-nowrap text-[12px]", WARNA_TAT[st])}
+            title={`Sejak spesimen diterima · target ${teksDurasi(target)}`}
+          >
+            {teksDurasi(menit)}
+          </span>
+        );
+      },
     },
     {
       key: "aksi",
       header: "",
-      width: 96,
+      width: 72,
       render: (r) => (
         <Button
           size="sm"
           className="h-7 gap-1 px-2 text-[11px]"
           onClick={(e) => {
             e.stopPropagation();
-            navigate({ to: "/input-hasil/$orderId", params: { orderId: r.id } });
+            bukaInput(r);
           }}
         >
           <ClipboardCheck className="h-3 w-3" />
@@ -266,7 +392,14 @@ function WorklistPage() {
     <div>
       <PageHeader
         title="Worklist Hasil"
-        description="Pemeriksaan dengan spesimen diterima, plus pemeriksaan langsung tanpa spesimen yang sudah dibayar · cito di atas dan ditandai merah"
+        description="Hanya pemeriksaan yang spesimennya sudah diterima (atau pemeriksaan langsung yang sudah dibayar) · cito di atas dan ditandai merah"
+        actions={
+          bolehInput ? (
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setImpor(true)}>
+              <FileUp className="h-4 w-4" /> Impor hasil alat
+            </Button>
+          ) : null
+        }
       />
 
       <div className="mb-3 flex flex-wrap items-end gap-2 rounded border border-border bg-card p-2">
@@ -276,48 +409,72 @@ function WorklistPage() {
         <Field label="Sampai" className="w-[140px]">
           <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
-        <Field label="Bagian" className="w-[180px]">
+        <Field label="Bagian (diingat)" className="w-[180px]">
           <Select value={bagian} onChange={(e) => setBagian(e.target.value)}>
             <option value="all">Semua bagian</option>
             {BAGIAN.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Status hasil" className="w-[170px]">
-          <Select value={status} onChange={(e) => setStatus(e.target.value)}>
-            {STATUS.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.label}
+              <option key={b.nama} value={b.nama}>
+                {b.nama} ({b.kode})
               </option>
             ))}
           </Select>
         </Field>
         <p className="ml-auto pb-1 text-[11px] text-muted-foreground">
-          {tampil.length} order · {hitung("belum")} hasil belum diisi
+          {tampil.length} order · {hasilBelum} hasil belum diisi
         </p>
       </div>
 
       <DataTable
         title="Worklist pemeriksaan"
-        meta={`${tampil.length} order siap diperiksa`}
-        filters={STATUS.map((s) => ({ key: s.key, label: s.label, count: hitung(s.key) }))}
-        activeFilter={status}
-        onFilterChange={setStatus}
+        meta={`${tampil.length} order · ${TAB_WORKLIST.find((t) => t.key === tab)?.label.toLowerCase()}`}
+        filters={TAB_WORKLIST.map((t) => ({
+          key: t.key,
+          label: t.label,
+          count: jumlahTab[t.key] ?? 0,
+        }))}
+        activeFilter={tab}
+        onFilterChange={setTab}
         search={q}
         onSearchChange={setQ}
-        searchPlaceholder="Cari no. lab, nama, no. RM…"
+        searchPlaceholder="Cari no. lab / nama / RM"
         columns={columns}
         rows={tampil}
         loading={loading}
         rowDanger={(r) => r.prioritas === "cito"}
-        onRowClick={(r) => navigate({ to: "/input-hasil/$orderId", params: { orderId: r.id } })}
+        onRowClick={bukaInput}
+        bulkActions={(terpilih) => (
+          <>
+            <button type="button" className="dt-export" onClick={() => setCetak(terpilih)}>
+              <span>
+                <Printer aria-hidden="true" />
+                Cetak lembar kerja
+              </span>
+            </button>
+            {bolehInput ? (
+              <button type="button" className="dt-export" onClick={() => setImpor(true)}>
+                <span>
+                  <FileUp aria-hidden="true" />
+                  Impor hasil alat
+                </span>
+              </button>
+            ) : null}
+          </>
+        )}
         exportName="worklist-hasil"
         emptyTitle="Tidak ada pemeriksaan"
-        emptyText="Ubah rentang tanggal, bagian, atau status — worklist hanya memuat order dengan spesimen diterima atau pemeriksaan langsung yang sudah dibayar."
+        emptyText="Ubah rentang tanggal, bagian, atau tab — worklist hanya memuat order dengan spesimen diterima atau pemeriksaan langsung yang sudah dibayar."
       />
+      <p className="mt-1.5 text-[11px] text-muted-foreground">
+        Angka pada tab = jumlah order. TAT dihitung sejak spesimen diterima: kuning ≥ 75% target,
+        merah melewati target (bawaan cito 60 mnt, rutin 180 mnt bila master tes belum mengisi
+        target).
+      </p>
+
+      <ImporHasilAlat open={impor} onOpenChange={setImpor} rows={rows} tes={tes} onSelesai={muat} />
+
+      <PrintArea aktif={!!cetak} page="A4" onSelesai={() => setCetak(null)}>
+        {cetak ? <LembarKerja rows={cetak} tes={tes} /> : null}
+      </PrintArea>
     </div>
   );
 }
