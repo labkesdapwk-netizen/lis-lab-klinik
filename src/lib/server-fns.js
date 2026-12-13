@@ -84,6 +84,8 @@ import { arahkanKeKonsul, simpanKlarifikasi } from "@/lib/klarifikasi.server";
 import {
   ajukanPembatalan,
   buatTagihanInstansi,
+  catatCetakKwitansi,
+  verifikasiKwitansi,
   muatKasir,
   rekapKas,
   setujuiPembatalan,
@@ -591,7 +593,9 @@ export const verifikasiCetakFn = createServerFn({ method: "GET" })
     const base44 = context.getBase44();
     const hasil = await verifikasiCetak(base44, data);
     if (hasil) return hasil;
-    return verifikasiSurat(base44.asServiceRole, data.kode);
+    const surat = await verifikasiSurat(base44.asServiceRole, data.kode);
+    if (surat) return surat;
+    return verifikasiKwitansi(base44.asServiceRole, data.kode);
   });
 
 const JENIS_SURAT_ENUM = z.enum(["bebas_narkoba", "sehat_jasmani", "buta_warna"]);
@@ -1471,11 +1475,19 @@ export const ajukanPembatalanFn = createServerFn({ method: "POST" })
   .validator(
     z.object({
       payment_id: z.string().min(1),
-      alasan: z.string().min(5).max(500),
+      alasan: z.string().trim().min(10, "Alasan pembatalan minimal 10 karakter").max(500),
       refund: z.number().min(0),
     })
   )
   .handler(async ({ data, context }) => ajukanPembatalan(context.getBase44(), data));
+
+/** Catat cetak / cetak ulang kwitansi → nomor salinan & token QR verifikasi. */
+export const catatCetakKwitansiFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({ payment_id: z.string().min(1), ukuran: z.enum(["a5", "thermal"]).optional() })
+  )
+  .handler(async ({ data, context }) => catatCetakKwitansi(context.getBase44(), data));
 
 export const setujuiPembatalanFn = createServerFn({ method: "POST" })
   .middleware([requireUser])

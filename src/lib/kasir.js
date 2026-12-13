@@ -98,3 +98,23 @@ export function nominalCepat(total) {
   }
   return hasil;
 }
+
+/**
+ * Nomor referensi non-tunai (RRN QRIS 12 digit / no. referensi transfer) dianggap sah bila
+ * memuat minimal 6 huruf/angka — mencegah isian asal seperti "-" atau "0".
+ */
+export function referensiValid(v) {
+  return String(v || "").replace(/[^A-Za-z0-9]/g, "").length >= 6;
+}
+
+/** Nama kasir yang layak dicetak: jangan pernah mencetak alamat email. */
+export function namaKasirCetak(p) {
+  const nama = String(p?.kasir_nama || "").trim();
+  return nama && !nama.includes("@") ? nama : "";
+}
+
+/** Label tahap salinan kwitansi: cetakan pertama asli, berikutnya "SALINAN ke-n". */
+export function labelSalinan(ke) {
+  const n = Number(ke) || 1;
+  return n >= 2 ? `SALINAN ke-${n}` : "";
+}

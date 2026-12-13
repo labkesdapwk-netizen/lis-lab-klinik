@@ -12,7 +12,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { JENIS_BAYAR, METODE_BAYAR, labelJenis, labelMetode, nominalCepat } from "@/lib/kasir";
+import {
+  JENIS_BAYAR,
+  METODE_BAYAR,
+  labelJenis,
+  labelMetode,
+  nominalCepat,
+  referensiValid,
+} from "@/lib/kasir";
 import { rupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { base44 } from "@/api/base44Client";
@@ -74,7 +81,10 @@ export function FormBayar({ data, busy, onSimpan, kasirNama = "" }) {
   const kurang = useMemo(() => {
     if (langsung) {
       if (tunai) return diterima < total ? `Kurang Rp ${rupiah(total - diterima)}` : "";
-      if (!referensi.trim()) return "Isi nomor referensi";
+      if (!referensiValid(referensi))
+        return metode === "qris"
+          ? "Isi nomor referensi (RRN) QRIS"
+          : "Isi nomor referensi transfer";
       if (metode === "transfer" && !bukti) return "Unggah bukti transfer";
       return "";
     }
@@ -235,7 +245,15 @@ export function FormBayar({ data, busy, onSimpan, kasirNama = "" }) {
           <p className="rounded border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[12px] text-sky-900">
             Nominal {labelMetode(metode)} otomatis sama dengan tagihan: Rp {rupiah(total)}.
           </p>
-          <Field label={`No. referensi ${labelMetode(metode)}`} required>
+          <Field
+            label={metode === "qris" ? "No. referensi (RRN) QRIS" : "No. referensi transfer"}
+            required
+            hint={
+              metode === "qris"
+                ? "12 digit RRN pada struk EDC / notifikasi QRIS — dipakai untuk rekonsiliasi setoran."
+                : "Nomor referensi pada bukti transfer (minimal 6 huruf/angka)."
+            }
+          >
             <Input autoFocus value={referensi} onChange={(e) => setReferensi(e.target.value)} />
           </Field>
         </div>

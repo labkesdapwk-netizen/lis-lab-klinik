@@ -27,6 +27,7 @@ const AWAL = {
   kop_3: "UPTD LABORATORIUM KESEHATAN KABUPATEN PURWAKARTA",
   alamat: "",
   telepon: "",
+  dasar_tarif: "",
   logo: "",
   blokir_hasil_tanpa_qc: false,
   lokasi_suhu: LOKASI_SUHU_AWAL,
@@ -148,6 +149,7 @@ function PengaturanPage() {
         kop_3: form.kop_3.trim(),
         alamat: form.alamat.trim(),
         telepon: form.telepon.trim(),
+        dasar_tarif: (form.dasar_tarif || "").trim(),
         logo: form.logo || "",
         nama_laboratorium: (form.nama_laboratorium || "").trim(),
         kode_faskes_bpjs: (form.kode_faskes_bpjs || "").trim(),
@@ -234,6 +236,17 @@ function PengaturanPage() {
                 maxLength={120}
                 placeholder="(0264) … · labkes@…"
                 onChange={(e) => ubah("telepon", e.target.value)}
+              />
+            </Field>
+            <Field
+              label="Dasar tarif (dicetak di kwitansi)"
+              hint="Opsional. Pegangan bila pasien menanyakan harga."
+            >
+              <Input
+                value={form.dasar_tarif || ""}
+                maxLength={200}
+                placeholder="Tarif sesuai Peraturan Bupati Purwakarta No. … Tahun …"
+                onChange={(e) => ubah("dasar_tarif", e.target.value)}
               />
             </Field>
           </div>
