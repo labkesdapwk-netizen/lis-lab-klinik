@@ -39,6 +39,30 @@
       "type": "string",
       "title": "Nama pengambil di faskes perujuk"
     },
+    "sampling_kendala": {
+      "type": "string",
+      "title": "Kendala sampling terakhir (gagal / ditunda)"
+    },
+    "sampling_kendala_alasan": {
+      "type": "string",
+      "title": "Alasan gagal / ditunda (vena sulit, pasien menolak, hemolisis, ...)"
+    },
+    "sampling_kendala_waktu": {
+      "type": "string",
+      "title": "Waktu kendala sampling dicatat"
+    },
+    "sampling_kendala_oleh": {
+      "type": "string",
+      "title": "Petugas yang mencatat kendala"
+    },
+    "puasa": {
+      "type": "string",
+      "title": "Status puasa saat sampling (ya / tidak / kosong)"
+    },
+    "lama_puasa_jam": {
+      "type": "number",
+      "title": "Lama puasa (jam)"
+    },
     "identitas_dicek": {
       "type": "array",
       "title": "Identitas yang dicocokkan",

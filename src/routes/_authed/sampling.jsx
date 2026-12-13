@@ -1,15 +1,26 @@
-import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowLeft, CheckCircle2, FileSignature, Loader2, ScanLine } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  FileSignature,
+  Loader2,
+  Printer,
+  ScanLine,
+  Wallet,
+} from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
-import { Panel } from "@/components/common/Panel";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import { PrintArea } from "@/components/common/PrintArea";
+import { LabelPrint } from "@/components/order/LabelPrint";
 import { IdentitasPasien } from "@/components/specimen/IdentitasPasien";
 import { RingkasOrder } from "@/components/specimen/RingkasOrder";
 import { CekIdentitas } from "@/components/specimen/CekIdentitas";
-import { DaftarMenungguSampling } from "@/components/specimen/DaftarMenungguSampling";
+import { DaftarMenungguSampling, sudahBayar } from "@/components/specimen/DaftarMenungguSampling";
 import { ConsentForm } from "@/components/order/ConsentForm";
 import { daftarAktif } from "@/lib/lab-api";
 import { formatTanggalWaktu } from "@/lib/format";
@@ -17,7 +28,8 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/common/Field";
 import { useAuth } from "@/lib/AuthContext";
 import { canHandleSpecimen } from "@/lib/roles";
-import { metaSpesimen } from "@/lib/spesimen";
+import { ALASAN_TABUNG, STATUS_TABUNG, metaSpesimen } from "@/lib/spesimen";
+import { infoTabung, perluPuasa, urutOrderOfDraw } from "@/lib/order-of-draw";
 import { cariOrderDariKode } from "@/lib/spesimen-scan";
 import { simpanSamplingFn } from "@/lib/server-fns";
 import { LOKASI_DEFAULT } from "@/lib/quicktext";
@@ -28,6 +40,100 @@ export const Route = createFileRoute("/_authed/sampling")({
   head: () => ({ meta: [{ title: "Sampling Spesimen · LIS Labkes Purwakarta" }] }),
 });
 
+/** Langkah kerja di lapangan; tercentang satu per satu. */
+function Langkah({ no, judul, selesai, aktif, children, keterangan }) {
+  return (
+    <section
+      className={cn(
+        "rounded border bg-card",
+        aktif ? "border-primary/60 shadow-sm" : "border-border",
+        !aktif && !selesai && "opacity-70"
+      )}
+    >
+      <header className="flex items-center gap-2 border-b border-border px-3 py-2">
+        <span
+          className={cn(
+            "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold",
+            selesai
+              ? "bg-emerald-600 text-white"
+              : aktif
+                ? "bg-primary text-primary-foreground"
+                : "bg-muted text-muted-foreground"
+          )}
+        >
+          {selesai ? <Check className="h-3.5 w-3.5" /> : no}
+        </span>
+        <div className="min-w-0">
+          <h3 className="text-[13px] font-bold">{judul}</h3>
+          {keterangan ? <p className="text-[11px] text-muted-foreground">{keterangan}</p> : null}
+        </div>
+      </header>
+      <div className="p-3">{children}</div>
+    </section>
+  );
+}
+
+function ChipTutup({ jenis }) {
+  const t = infoTabung(jenis);
+  if (!t.hex) {
+    return (
+      <span className="rounded border border-border px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
+        Wadah
+      </span>
+    );
+  }
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded border border-border bg-white px-1.5 py-0.5 text-[10.5px] font-semibold"
+      title={`Tutup ${t.warna} · ${t.label}`}
+    >
+      <span
+        className="h-3 w-3 rounded-full ring-1 ring-black/20"
+        style={{ backgroundColor: t.hex }}
+      />
+      {t.warna}
+    </span>
+  );
+}
+
+/** Banner status bayar: arahkan ke kasir, atau jelaskan pengecualiannya. */
+function BannerBayar({ order }) {
+  if (sudahBayar(order)) return null;
+  let teks = "";
+  let nada = "red";
+  if (order.prioritas === "cito") {
+    teks = "CITO — sampel boleh diambil dulu, pembayaran menyusul di kasir.";
+    nada = "amber";
+  } else if (order.penjamin === "bpjs") {
+    teks =
+      "Penjamin BPJS — pastikan bagian yang dibayar pasien (bila ada) sudah diselesaikan di kasir.";
+    nada = "amber";
+  } else if (order.penjamin === "fktp_mitra") {
+    teks = "FKTP mitra — tes yang ditanggung ditagihkan ke FKTP; sisanya dibayar pasien di kasir.";
+    nada = "amber";
+  } else {
+    teks = "Belum bayar — arahkan pasien ke kasir sebelum sampel diambil.";
+  }
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-2 rounded border px-3 py-2 text-[13px]",
+        nada === "red"
+          ? "border-red-300 bg-red-50 text-red-800"
+          : "border-amber-300 bg-amber-50 text-amber-900"
+      )}
+    >
+      <AlertTriangle className="h-4 w-4 shrink-0" />
+      <p className="min-w-0 flex-1 font-semibold">{teks}</p>
+      <Button asChild size="sm" variant="outline" className="gap-1.5 bg-white">
+        <Link to="/kasir/$orderId" params={{ orderId: order.id }}>
+          <Wallet className="h-3.5 w-3.5" /> Buka kasir
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
 function SamplingPage() {
   const { user } = useAuth();
   const boleh = canHandleSpecimen(user);
@@ -37,64 +143,77 @@ function SamplingPage() {
   const [cari, setCari] = useState(false);
   const [pesan, setPesan] = useState("");
   const [hasil, setHasil] = useState(null);
+  const [namaTes, setNamaTes] = useState([]);
   const [identitas, setIdentitas] = useState([]);
   const [lokasi, setLokasi] = useState("");
   const [volume, setVolume] = useState({});
+  const [tabung, setTabung] = useState({});
+  const [puasa, setPuasa] = useState({ status: "", jam: "" });
   const [saving, setSaving] = useState(false);
   const [segarkan, setSegarkan] = useState(0);
   const [consent, setConsent] = useState(null);
   const [sheetKonsen, setSheetKonsen] = useState(false);
+  const [cetak, setCetak] = useState(null);
+  const [terakhir, setTerakhir] = useState(null);
+  const [antre, setAntre] = useState([]);
 
   async function muatConsent(orderId) {
     const c = await daftarAktif("Consent", { order_id: orderId }, { limit: 1 }).catch(() => []);
     setConsent(c[0] || null);
   }
 
+  async function muatTes(orderId) {
+    const items = await daftarAktif("OrderItem", { order_id: orderId }, { limit: 200 }).catch(
+      () => []
+    );
+    setNamaTes(items.map((i) => i.test_nama).filter(Boolean));
+  }
+
   function terapkan(res) {
     setHasil(res);
+    setTerakhir(null);
     setConsent(null);
+    setNamaTes([]);
     muatConsent(res.order.id);
+    muatTes(res.order.id);
     setIdentitas([]);
+    setPuasa({ status: "", jam: "" });
     setLokasi(res.order.lokasi_pengambilan || LOKASI_DEFAULT);
     setVolume(Object.fromEntries(res.specimens.map((s) => [s.id, s.volume || ""])));
+    setTabung(
+      Object.fromEntries(
+        res.specimens
+          .filter((s) => s.status === "menunggu_sampling")
+          .map((s) => [s.id, { status: "terambil", alasan: "" }])
+      )
+    );
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  async function cariKode(e) {
-    e.preventDefault();
-    if (!kode.trim()) return;
+  async function buka(teks, gagal) {
     setCari(true);
     setPesan("");
     try {
-      const res = await cariOrderDariKode(kode);
+      const res = await cariOrderDariKode(teks);
       if (!res) {
-        setHasil(null);
-        setPesan(`Barcode / no. lab "${kode.trim()}" tidak ditemukan.`);
+        if (gagal) gagal();
         return;
       }
       terapkan(res);
-    } catch (err) {
-      toast.error(err?.message || "Gagal mencari order");
-    } finally {
-      setCari(false);
-    }
-  }
-
-  async function pilihDariDaftar(order) {
-    setCari(true);
-    setPesan("");
-    try {
-      const res = await cariOrderDariKode(order.no_lab);
-      if (!res) {
-        toast.error("Order tidak ditemukan — segarkan daftar");
-        return;
-      }
-      terapkan(res);
-      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       toast.error(err?.message || "Gagal membuka order");
     } finally {
       setCari(false);
     }
+  }
+
+  function cariKode(e) {
+    e.preventDefault();
+    if (!kode.trim()) return;
+    buka(kode, () => {
+      setHasil(null);
+      setPesan(`Barcode / no. lab "${kode.trim()}" tidak ditemukan.`);
+    });
   }
 
   function kembali() {
@@ -103,15 +222,46 @@ function SamplingPage() {
     setSegarkan((n) => n + 1);
   }
 
-  const menunggu = hasil ? hasil.specimens.filter((s) => s.status === "menunggu_sampling") : [];
+  // Tabung hasil pindai disorot & digulir ke tengah layar.
+  useEffect(() => {
+    if (!hasil?.fokus?.id) return;
+    const t = setTimeout(() => {
+      document
+        .getElementById(`tabung-${hasil.fokus.id}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [hasil]);
+
+  const urut = useMemo(() => (hasil ? [...hasil.specimens].sort(urutOrderOfDraw) : []), [hasil]);
+  const menunggu = urut.filter((s) => s.status === "menunggu_sampling");
+  const butuhPuasa = perluPuasa(namaTes);
+
+  const identitasOk = identitas.length >= 2;
+  const consentOk = !!consent;
+  const kurangAlasan = menunggu.filter(
+    (s) =>
+      tabung[s.id]?.status !== "terambil" && String(tabung[s.id]?.alasan || "").trim().length < 3
+  );
+  const jumlahAmbil = menunggu.filter((s) => tabung[s.id]?.status === "terambil").length;
+  const puasaOk =
+    !butuhPuasa || puasa.status === "tidak" || (puasa.status === "ya" && puasa.jam !== "");
+  const sampelOk = menunggu.length > 0 && !kurangAlasan.length && puasaOk;
+
+  const syarat = [
+    !identitasOk && "cocokkan minimal 2 identitas",
+    !consentOk && "persetujuan tindakan",
+    kurangAlasan.length && "alasan tabung gagal/ditunda",
+    !puasaOk && "status puasa",
+  ].filter(Boolean);
+
+  function ubahTabung(id, patch) {
+    setTabung((t) => ({ ...t, [id]: { ...(t[id] || {}), ...patch } }));
+  }
 
   async function simpan() {
-    if (!consent) {
-      toast.error("Isi persetujuan tindakan dulu sebelum sampling");
-      return;
-    }
-    if (identitas.length !== 2) {
-      toast.error("Centang tepat 2 identitas yang sudah dicocokkan dengan pasien");
+    if (syarat.length) {
+      toast.error(`Lengkapi: ${syarat.join(", ")}`);
       return;
     }
     setSaving(true);
@@ -122,13 +272,23 @@ function SamplingPage() {
           identitas_dicek: identitas,
           lokasi_ambil: lokasi,
           volume,
+          tabung,
+          puasa: butuhPuasa
+            ? { status: puasa.status, jam: puasa.status === "ya" ? Number(puasa.jam) : null }
+            : undefined,
         },
       });
+      setTerakhir({
+        nama: hasil.order.nama_pasien || "",
+        jumlah: res.jumlah,
+        kendala: res.kendala || 0,
+      });
       toast.success(
-        `Sampling tersimpan untuk ${res.jumlah} spesimen — ${hasil.order.nama_pasien || ""}`
+        `Sampling tersimpan: ${res.jumlah} tabung${res.kendala ? ` · ${res.kendala} gagal/ditunda` : ""}`
       );
-      // Lanjut ke pasien berikutnya.
-      kembali();
+      setHasil(null);
+      setKode("");
+      setSegarkan((n) => n + 1);
     } catch (err) {
       toast.error(err?.message || "Gagal menyimpan sampling");
     } finally {
@@ -136,11 +296,22 @@ function SamplingPage() {
     }
   }
 
+  /** Pasien berikutnya: yang sudah siap (lunas / cito) paling atas di antrean. */
+  function pasienBerikutnya() {
+    const pertama =
+      antre.find((b) => sudahBayar(b.order) || b.order.prioritas === "cito") || antre[0];
+    if (!pertama) {
+      toast.info("Antrean sampling kosong.");
+      return;
+    }
+    buka(pertama.order.no_lab, () => toast.error("Order tidak ditemukan — segarkan daftar"));
+  }
+
   return (
     <div>
       <PageHeader
         title="Sampling Spesimen"
-        description="Pindai barcode spesimen atau ketik no. lab, cocokkan identitas, lalu simpan sampling"
+        description="Pindai barcode atau ketik no. lab → cocokkan identitas → persetujuan → ambil sampel → simpan"
       />
 
       <form
@@ -163,113 +334,318 @@ function SamplingPage() {
       </form>
 
       {pesan ? (
-        <p className="rounded border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-700">
+        <p className="mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-700">
           {pesan}
         </p>
       ) : null}
 
+      {!hasil && terakhir ? (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-emerald-300 bg-emerald-50 px-3 py-2">
+          <CheckCircle2 className="h-5 w-5 text-emerald-700" />
+          <p className="min-w-0 flex-1 text-[13px] text-emerald-900">
+            <b>Sampling {terakhir.nama} tersimpan</b> — {terakhir.jumlah} tabung terambil
+            {terakhir.kendala ? `, ${terakhir.kendala} gagal/ditunda (tetap di antrean)` : ""}.
+          </p>
+          <Button autoFocus onClick={pasienBerikutnya} disabled={cari} className="gap-1.5">
+            {cari ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            Panggil pasien berikutnya →
+          </Button>
+        </div>
+      ) : null}
+
       {!hasil ? (
-        <DaftarMenungguSampling onPilih={pilihDariDaftar} segarkanKunci={segarkan} />
+        <DaftarMenungguSampling
+          onPilih={(o) =>
+            buka(o.no_lab, () => toast.error("Order tidak ditemukan — segarkan daftar"))
+          }
+          segarkanKunci={segarkan}
+          onDimuat={setAntre}
+        />
       ) : null}
 
       {hasil ? (
         <div className="space-y-3">
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={kembali}>
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Kembali ke daftar menunggu
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={kembali}>
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Kembali ke daftar menunggu
+            </Button>
+            {/* Indikator langkah ringkas */}
+            <ol className="ml-auto flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+              {[
+                ["1", "Identitas", identitasOk],
+                ["2", "Persetujuan", consentOk],
+                ["3", "Sampel", sampelOk],
+              ].map(([no, label, ok]) => (
+                <li
+                  key={no}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full border px-2 py-0.5",
+                    ok
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                      : "border-border bg-card text-muted-foreground"
+                  )}
+                >
+                  {ok ? <Check className="h-3 w-3" /> : `${no}.`} {label}
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          <BannerBayar order={hasil.order} />
           <IdentitasPasien order={hasil.order} patient={hasil.patient} />
           <RingkasOrder order={hasil.order} />
 
-          <Panel
-            title={`Spesimen order · ${hasil.specimens.length}`}
-            description={
-              menunggu.length
-                ? `${menunggu.length} spesimen menunggu sampling`
-                : "Semua spesimen order ini sudah diambil"
-            }
-          >
-            {!hasil.specimens.length ? (
-              <p className="text-[12px] text-muted-foreground">
-                Order ini belum memiliki spesimen.
-              </p>
-            ) : (
-              <ul className="space-y-1.5">
-                {hasil.specimens.map((sp) => {
-                  const m = metaSpesimen(sp.status);
-                  const fokus = hasil.fokus?.id === sp.id;
-                  return (
-                    <li
-                      key={sp.id}
-                      className={cn(
-                        "flex flex-wrap items-center gap-2 rounded border px-2 py-1.5",
-                        fokus ? "border-primary bg-accent/40" : "border-border"
-                      )}
-                    >
-                      <span className="tnum text-[12px] font-semibold">{sp.barcode}</span>
-                      <span className="text-[12px]">{sp.jenis_spesimen}</span>
-                      <StatusBadge tone={m.tone}>{m.label}</StatusBadge>
-                      {sp.waktu_ambil ? (
-                        <span className="text-[11px] text-muted-foreground">
-                          diambil oleh {sp.pengambil_email || "—"}
-                        </span>
-                      ) : null}
-                      {boleh && sp.status === "menunggu_sampling" ? (
-                        <label className="ml-auto flex items-center gap-1.5">
-                          <span className="text-[11px] text-muted-foreground">Volume</span>
+          {!boleh ? (
+            <p className="rounded border border-border bg-muted px-3 py-2 text-[12px] text-muted-foreground">
+              Peran Anda tidak berwenang menyimpan sampling.
+            </p>
+          ) : (
+            <>
+              <Langkah no="1" judul="Cocokkan identitas" selesai={identitasOk} aktif={!identitasOk}>
+                <CekIdentitas value={identitas} onChange={setIdentitas} />
+              </Langkah>
+
+              <Langkah
+                no="2"
+                judul="Jelaskan tindakan & minta persetujuan"
+                selesai={consentOk}
+                aktif={identitasOk && !consentOk}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  {consent ? (
+                    <CheckCircle2 className="h-4 w-4 text-green-700" />
+                  ) : (
+                    <FileSignature className="h-4 w-4 text-amber-700" />
+                  )}
+                  <div className="min-w-0 flex-1 text-[12px]">
+                    <p className="font-semibold">
+                      {consent
+                        ? "Persetujuan tindakan sudah ditandatangani"
+                        : "Persetujuan tindakan belum diisi"}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {consent
+                        ? `${consent.nama_penandatangan} (${consent.hubungan_dengan_pasien}) · ${formatTanggalWaktu(consent.waktu)}`
+                        : "Jelaskan tindakan ke pasien, lalu minta tanda tangan sebelum sampel diambil."}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={consent ? "outline" : "default"}
+                    className="gap-1.5"
+                    onClick={() => setSheetKonsen(true)}
+                  >
+                    <FileSignature className="h-3.5 w-3.5" />
+                    {consent ? "Ubah" : "Isi persetujuan"}
+                  </Button>
+                </div>
+              </Langkah>
+
+              <Langkah
+                no="3"
+                judul="Cetak label & ambil sampel"
+                keterangan="Urutan sesuai order of draw (CLSI): sitrat → serum → heparin → EDTA → fluorida, lalu wadah non-darah"
+                selesai={sampelOk && identitasOk && consentOk}
+                aktif={identitasOk && consentOk}
+              >
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5"
+                    disabled={!identitasOk || !menunggu.length}
+                    title={identitasOk ? "Cetak semua label" : "Cocokkan identitas dulu"}
+                    onClick={() => setCetak(menunggu)}
+                  >
+                    <Printer className="h-3.5 w-3.5" /> Cetak semua label ({menunggu.length})
+                  </Button>
+                  {!identitasOk ? (
+                    <span className="text-[11px] text-muted-foreground">
+                      Label dicetak setelah identitas dicocokkan, tepat sebelum tabung ditempeli.
+                    </span>
+                  ) : null}
+                </div>
+
+                {!urut.length ? (
+                  <p className="text-[12px] text-muted-foreground">
+                    Order ini belum memiliki spesimen.
+                  </p>
+                ) : (
+                  <ol className="space-y-1.5">
+                    {urut.map((sp, i) => {
+                      const m = metaSpesimen(sp.status);
+                      const fokus = hasil.fokus?.id === sp.id;
+                      const tunggu = sp.status === "menunggu_sampling";
+                      const st = tabung[sp.id]?.status || "terambil";
+                      return (
+                        <li
+                          key={sp.id}
+                          id={`tabung-${sp.id}`}
+                          className={cn(
+                            "rounded border px-2 py-1.5",
+                            fokus
+                              ? "border-primary bg-accent/40 ring-2 ring-primary/40"
+                              : "border-border"
+                          )}
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="tnum flex h-5 w-5 items-center justify-center rounded bg-muted text-[11px] font-bold">
+                              {i + 1}
+                            </span>
+                            <ChipTutup jenis={sp.jenis_spesimen} />
+                            <span className="text-[13px] font-semibold">{sp.jenis_spesimen}</span>
+                            <span className="tnum text-[11px] text-muted-foreground">
+                              {sp.barcode}
+                            </span>
+                            {tunggu ? null : <StatusBadge tone={m.tone}>{m.label}</StatusBadge>}
+                            {sp.sampling_kendala ? (
+                              <StatusBadge tone="orange">
+                                Sebelumnya {sp.sampling_kendala}: {sp.sampling_kendala_alasan}
+                              </StatusBadge>
+                            ) : null}
+                            {sp.waktu_ambil && !tunggu ? (
+                              <span className="text-[11px] text-muted-foreground">
+                                {formatTanggalWaktu(sp.waktu_ambil)} ·{" "}
+                                {sp.pengambil_nama || sp.pengambil_email || "—"}
+                              </span>
+                            ) : null}
+                            {tunggu ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="ml-auto h-7 gap-1 px-2 text-[11px]"
+                                disabled={!identitasOk}
+                                onClick={() => setCetak([sp])}
+                              >
+                                <Printer className="h-3 w-3" /> Label
+                              </Button>
+                            ) : null}
+                          </div>
+                          {tunggu ? (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-2 pl-7">
+                              <div
+                                role="radiogroup"
+                                aria-label={`Status ${sp.barcode}`}
+                                className="flex gap-1"
+                              >
+                                {STATUS_TABUNG.map((o) => (
+                                  <button
+                                    key={o.value}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={st === o.value}
+                                    onClick={() => ubahTabung(sp.id, { status: o.value })}
+                                    className={cn(
+                                      "rounded border px-2 py-0.5 text-[11.5px] font-semibold",
+                                      st === o.value
+                                        ? o.value === "terambil"
+                                          ? "border-emerald-500 bg-emerald-50 text-emerald-800"
+                                          : "border-orange-400 bg-orange-50 text-orange-800"
+                                        : "border-border bg-white hover:bg-muted"
+                                    )}
+                                  >
+                                    {o.label}
+                                  </button>
+                                ))}
+                              </div>
+                              {st === "terambil" ? (
+                                <label className="flex items-center gap-1.5">
+                                  <span className="text-[11px] text-muted-foreground">Volume</span>
+                                  <Input
+                                    className="h-7 w-[90px] text-[12px]"
+                                    value={volume[sp.id] ?? ""}
+                                    onChange={(e) =>
+                                      setVolume((v) => ({ ...v, [sp.id]: e.target.value }))
+                                    }
+                                    placeholder="–"
+                                  />
+                                </label>
+                              ) : (
+                                <div className="flex min-w-[220px] flex-1 flex-wrap items-center gap-1">
+                                  <Input
+                                    className="h-7 min-w-[180px] flex-1 text-[12px]"
+                                    value={tabung[sp.id]?.alasan || ""}
+                                    onChange={(e) => ubahTabung(sp.id, { alasan: e.target.value })}
+                                    placeholder="Alasan (wajib)"
+                                  />
+                                  {ALASAN_TABUNG.map((a) => (
+                                    <button
+                                      key={a}
+                                      type="button"
+                                      onClick={() => ubahTabung(sp.id, { alasan: a })}
+                                      className="rounded-full border border-border bg-white px-1.5 py-0.5 text-[10.5px] hover:bg-muted"
+                                    >
+                                      {a}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+
+                {butuhPuasa && menunggu.length ? (
+                  <div className="mt-3 rounded border border-amber-200 bg-amber-50/60 p-2.5">
+                    <p className="text-[12px] font-semibold text-amber-900">
+                      Status puasa <span className="text-red-600">*</span>
+                      <span className="ml-1 font-normal">
+                        (ada pemeriksaan yang butuh puasa: glukosa puasa / lipid)
+                      </span>
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      {[
+                        ["ya", "Puasa"],
+                        ["tidak", "Tidak puasa"],
+                      ].map(([v, l]) => (
+                        <button
+                          key={v}
+                          type="button"
+                          role="radio"
+                          aria-checked={puasa.status === v}
+                          onClick={() => setPuasa((p) => ({ ...p, status: v }))}
+                          className={cn(
+                            "rounded border px-2.5 py-1 text-[12px] font-semibold",
+                            puasa.status === v
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-border bg-white hover:bg-muted"
+                          )}
+                        >
+                          {l}
+                        </button>
+                      ))}
+                      {puasa.status === "ya" ? (
+                        <label className="flex items-center gap-1.5 text-[12px]">
+                          sudah
                           <Input
-                            className="h-7 w-[110px] text-[12px]"
-                            value={volume[sp.id] ?? ""}
-                            onChange={(e) => setVolume((v) => ({ ...v, [sp.id]: e.target.value }))}
-                            placeholder="3 mL"
+                            className="h-8 w-[70px]"
+                            inputMode="numeric"
+                            value={puasa.jam}
+                            onChange={(e) =>
+                              setPuasa((p) => ({
+                                ...p,
+                                jam: e.target.value.replace(/\D/g, "").slice(0, 2),
+                              }))
+                            }
+                            placeholder="10"
                           />
+                          jam
                         </label>
                       ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Panel>
-
-          {boleh ? (
-            <>
-              <div
-                className={
-                  consent
-                    ? "flex flex-wrap items-center gap-2 rounded border border-green-200 bg-green-50 px-3 py-2"
-                    : "flex flex-wrap items-center gap-2 rounded border border-amber-300 bg-amber-50 px-3 py-2"
-                }
-              >
-                {consent ? (
-                  <CheckCircle2 className="h-4 w-4 text-green-700" />
-                ) : (
-                  <FileSignature className="h-4 w-4 text-amber-700" />
-                )}
-                <div className="min-w-0 flex-1 text-[12px]">
-                  <p className="font-semibold">
-                    {consent
-                      ? "Persetujuan tindakan sudah ditandatangani"
-                      : "Persetujuan tindakan belum diisi"}
-                  </p>
-                  <p className="text-muted-foreground">
-                    {consent
-                      ? `${consent.nama_penandatangan} (${consent.hubungan_dengan_pasien}) · ${formatTanggalWaktu(consent.waktu)}`
-                      : "Jelaskan tindakan ke pasien, lalu minta tanda tangan sebelum sampel diambil."}
-                  </p>
-                </div>
-                <Button
-                  size="sm"
-                  variant={consent ? "outline" : "default"}
-                  className="gap-1.5"
-                  onClick={() => setSheetKonsen(true)}
-                >
-                  <FileSignature className="h-3.5 w-3.5" />
-                  {consent ? "Ubah" : "Isi persetujuan"}
-                </Button>
-              </div>
-
-              <CekIdentitas value={identitas} onChange={setIdentitas} />
+                      {puasa.status === "ya" && puasa.jam !== "" && Number(puasa.jam) < 8 ? (
+                        <span className="text-[11px] font-semibold text-red-700">
+                          Kurang dari 8 jam — hasil glukosa puasa/lipid bisa tidak valid;
+                          informasikan ke ATLM/dokter atau tunda sampel.
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+              </Langkah>
 
               <div className="flex flex-wrap items-end gap-2 rounded border border-border bg-card p-3">
                 <Field label="Lokasi pengambilan" className="w-[240px]">
@@ -279,26 +655,25 @@ function SamplingPage() {
                     placeholder="Ruang sampling / poli"
                   />
                 </Field>
+                <p className="text-[11px] text-muted-foreground">
+                  Petugas: <b>{user?.full_name || user?.email}</b> · jam ambil dicatat otomatis saat
+                  disimpan
+                </p>
                 <Button
                   className="ml-auto gap-1.5"
-                  disabled={saving || !consent || identitas.length !== 2 || !menunggu.length}
+                  disabled={saving || syarat.length > 0 || !menunggu.length}
                   onClick={simpan}
                 >
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  Simpan sampling
+                  Simpan sampling{menunggu.length ? ` (${jumlahAmbil} terambil)` : ""}
                 </Button>
-                {!consent || identitas.length !== 2 ? (
+                {syarat.length ? (
                   <p className="w-full text-[11px] text-muted-foreground">
-                    Tombol aktif setelah persetujuan tindakan ditandatangani dan tepat 2 identitas
-                    dicentang.
+                    Belum bisa disimpan: {syarat.join(", ")}.
                   </p>
                 ) : null}
               </div>
             </>
-          ) : (
-            <p className="rounded border border-border bg-muted px-3 py-2 text-[12px] text-muted-foreground">
-              Peran Anda tidak berwenang menyimpan sampling.
-            </p>
           )}
         </div>
       ) : null}
@@ -311,6 +686,12 @@ function SamplingPage() {
           consent={consent}
           onSaved={() => muatConsent(hasil.order.id)}
         />
+      ) : null}
+
+      {hasil ? (
+        <PrintArea aktif={!!cetak} page="50mm 25mm" onSelesai={() => setCetak(null)}>
+          <LabelPrint order={hasil.order} specimens={cetak || []} />
+        </PrintArea>
       ) : null}
     </div>
   );

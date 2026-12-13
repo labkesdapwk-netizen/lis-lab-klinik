@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, RefreshCw, Search } from "lucide-react";
 import { Panel } from "@/components/common/Panel";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -36,6 +36,33 @@ function jamMenit(iso) {
   });
 }
 
+function menitTunggu(iso, sekarang) {
+  if (!iso) return 0;
+  return Math.max(0, Math.round((sekarang - new Date(iso).getTime()) / 60000));
+}
+
+/** Warna lama tunggu: > 30 menit kuning, > 60 menit merah. */
+function warnaTunggu(menit) {
+  if (menit > 60) return "font-semibold text-red-700";
+  if (menit > 30) return "font-semibold text-amber-700";
+  return "text-muted-foreground";
+}
+
+/** Kelompokkan order pasien yang sama berdekatan (posisi = order pasien yang paling atas). */
+function kelompokPasien(daftar) {
+  const urutan = [];
+  const per = new Map();
+  for (const b of daftar) {
+    const k = b.order.patient_id || b.order.no_rm || b.order.id;
+    if (!per.has(k)) {
+      per.set(k, []);
+      urutan.push(k);
+    }
+    per.get(k).push(b);
+  }
+  return urutan.flatMap((k) => per.get(k).map((b) => ({ ...b, jumlahPasien: per.get(k).length })));
+}
+
 function lamaTunggu(iso, sekarang) {
   if (!iso) return "";
   const menit = Math.max(0, Math.round((sekarang - new Date(iso).getTime()) / 60000));
@@ -49,11 +76,15 @@ function lamaTunggu(iso, sekarang) {
  * Daftar pasien yang spesimennya masih menunggu sampling. Klik baris = buka order
  * (sama seperti memindai barcode). Disegarkan otomatis tiap 30 detik.
  */
-export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci }) {
+export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimuat }) {
   const [baris, setBaris] = useState([]);
   const [memuat, setMemuat] = useState(true);
   const [cari, setCari] = useState("");
   const [sekarang, setSekarang] = useState(() => Date.now());
+  const onDimuatRef = useRef(onDimuat);
+  useEffect(() => {
+    onDimuatRef.current = onDimuat;
+  }, [onDimuat]);
 
   const muat = useCallback(async () => {
     setMemuat(true);
@@ -76,12 +107,14 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci }) {
         if (!per.has(s.order_id)) per.set(s.order_id, []);
         per.get(s.order_id).push(s);
       }
-      setBaris(
+      const hasil = kelompokPasien(
         orders
           .filter((o) => per.has(o.id))
           .map((o) => ({ order: o, spesimen: per.get(o.id) }))
           .sort(urutAntreSampling)
       );
+      setBaris(hasil);
+      onDimuatRef.current?.(hasil);
       setSekarang(Date.now());
     } catch {
       // Gagal memuat daftar tidak menghalangi pindai barcode.
@@ -150,21 +183,45 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci }) {
 
       {tampil.length ? (
         <ul className="divide-y divide-border rounded border border-border">
-          {tampil.map(({ order: o, spesimen }) => {
+          <li
+            aria-hidden="true"
+            className="hidden grid-cols-[minmax(0,1fr)_170px_110px_150px] gap-x-3 bg-muted/50 px-3 py-1 text-[10.5px] font-bold uppercase tracking-wide text-muted-foreground sm:grid"
+          >
+            <span>Pasien · no. RM · no. lab</span>
+            <span>Tabung</span>
+            <span>Daftar · lama tunggu</span>
+            <span className="text-right">Status</span>
+          </li>
+          {tampil.map(({ order: o, spesimen, jumlahPasien }, idx) => {
             const bayar = sudahBayar(o);
+            const menit = menitTunggu(o.created_date, sekarang);
+            const lebihSehari = menit > 24 * 60;
+            const samaDenganAtas =
+              idx > 0 &&
+              (tampil[idx - 1].order.patient_id || tampil[idx - 1].order.no_rm) ===
+                (o.patient_id || o.no_rm);
             return (
               <li key={o.id}>
                 <button
                   type="button"
                   onClick={() => onPilih(o)}
                   className={cn(
-                    "grid w-full grid-cols-2 items-center gap-x-3 gap-y-1 px-3 py-2 text-left hover:bg-muted/60 sm:grid-cols-[minmax(0,1fr)_170px_90px_120px]",
+                    "grid w-full grid-cols-2 items-center gap-x-3 gap-y-1 px-3 py-2 text-left hover:bg-muted/60 sm:grid-cols-[minmax(0,1fr)_170px_110px_150px]",
                     aktifId === o.id && "bg-accent/50",
-                    !bayar && "opacity-60"
+                    !bayar && o.prioritas !== "cito" && "opacity-70",
+                    samaDenganAtas && "border-l-4 border-l-sky-300 pl-2"
                   )}
                 >
                   <span className="col-span-2 min-w-0 sm:col-span-1">
-                    <span className="block text-[13px] font-semibold">{o.nama_pasien || "—"}</span>
+                    <span className="block text-[13px] font-semibold">
+                      {samaDenganAtas ? "↳ " : ""}
+                      {o.nama_pasien || "—"}
+                      {jumlahPasien > 1 && !samaDenganAtas ? (
+                        <span className="ml-1.5 rounded bg-sky-100 px-1 py-px text-[10px] font-semibold text-sky-800">
+                          {jumlahPasien} order pasien ini
+                        </span>
+                      ) : null}
+                    </span>
                     <span className="tnum block text-[11px] text-muted-foreground">
                       {o.no_rm || "—"} · {o.no_lab || "—"}
                     </span>
@@ -177,13 +234,22 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci }) {
                   </span>
                   <span className="tnum text-[12px]">
                     {jamMenit(o.created_date)}
-                    <span className="block text-[11px] text-muted-foreground">
+                    <span className={cn("block text-[11px]", warnaTunggu(menit))}>
                       {lamaTunggu(o.created_date, sekarang)}
                     </span>
                   </span>
                   <span className="col-span-2 flex flex-wrap gap-1 sm:col-span-1 sm:justify-end">
                     {o.prioritas === "cito" ? <StatusBadge tone="red">CITO</StatusBadge> : null}
-                    {bayar ? null : <StatusBadge tone="gray">Belum bayar</StatusBadge>}
+                    {bayar ? (
+                      <StatusBadge tone="green">Siap diambil</StatusBadge>
+                    ) : (
+                      <StatusBadge tone="gray">Belum bayar</StatusBadge>
+                    )}
+                    {lebihSehari ? (
+                      <span title="Tertunda lebih dari 1 hari — buka detail order untuk membatalkan atau menggabungkan">
+                        <StatusBadge tone="red">Tertunda &gt; 1 hari</StatusBadge>
+                      </span>
+                    ) : null}
                     {o.status === "perlu_sampel_ulang" ? (
                       <StatusBadge tone="orange">Sampel ulang</StatusBadge>
                     ) : null}

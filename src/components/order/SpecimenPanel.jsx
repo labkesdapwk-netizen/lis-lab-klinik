@@ -152,7 +152,7 @@ export function SpecimenPanel({ specimens = [], canWrite, onChanged, onPrint }) 
                   {sp.waktu_ambil ? (
                     <Baris
                       label="Sampling"
-                      nilai={`${formatTanggalWaktu(sp.waktu_ambil)} · ${sp.pengambil_email || "—"}${
+                      nilai={`${formatTanggalWaktu(sp.waktu_ambil)} · ${sp.pengambil_nama || sp.pengambil_email || "—"}${
                         sp.lokasi_ambil ? ` · ${sp.lokasi_ambil}` : ""
                       }${sp.volume ? ` · ${sp.volume}` : ""}`}
                     />
@@ -179,6 +179,24 @@ export function SpecimenPanel({ specimens = [], canWrite, onChanged, onPrint }) 
                     <Baris
                       label="Dibuang"
                       nilai={`${formatTanggalWaktu(sp.waktu_buang)} · ${sp.pembuang_email || "—"}`}
+                    />
+                  ) : null}
+                  {sp.puasa ? (
+                    <Baris
+                      label="Puasa"
+                      nilai={
+                        sp.puasa === "ya"
+                          ? `Ya${sp.lama_puasa_jam != null ? ` · ${sp.lama_puasa_jam} jam` : ""}`
+                          : "Tidak puasa"
+                      }
+                    />
+                  ) : null}
+                  {sp.status === "menunggu_sampling" && sp.sampling_kendala ? (
+                    <Baris
+                      label={`Sampling ${sp.sampling_kendala}`}
+                      nilai={`${sp.sampling_kendala_alasan || "—"} · ${formatTanggalWaktu(
+                        sp.sampling_kendala_waktu
+                      )} · ${sp.sampling_kendala_oleh || "—"}`}
                     />
                   ) : null}
                   {sp.identitas_dicek?.length ? (

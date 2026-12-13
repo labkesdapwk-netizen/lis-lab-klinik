@@ -27,9 +27,41 @@ export const IDENTITAS_DICEK = [
   { value: "nik", label: "NIK" },
 ];
 
+/**
+ * Identitas yang dicocokkan saat sampling — minimal 2, disebutkan sendiri oleh pasien.
+ * No. lab tidak termasuk: nomor itu dibuat lab, pasien tidak dapat mengonfirmasinya.
+ */
+export const IDENTITAS_SAMPLING = [
+  { value: "nama", label: "Nama lengkap" },
+  { value: "tgl_lahir", label: "Tanggal lahir" },
+  { value: "nik", label: "NIK (KTP/KK)" },
+  { value: "alamat", label: "Alamat" },
+];
+
 export function labelIdentitas(nilai) {
-  return IDENTITAS_DICEK.find((i) => i.value === nilai)?.label || nilai;
+  return (
+    IDENTITAS_DICEK.find((i) => i.value === nilai)?.label ||
+    IDENTITAS_SAMPLING.find((i) => i.value === nilai)?.label ||
+    nilai
+  );
 }
+
+/** Status per tabung saat sampling. */
+export const STATUS_TABUNG = [
+  { value: "terambil", label: "Terambil" },
+  { value: "gagal", label: "Gagal" },
+  { value: "ditunda", label: "Ditunda" },
+];
+
+/** Alasan cepat bila tabung gagal / ditunda. */
+export const ALASAN_TABUNG = [
+  "Vena sulit",
+  "Pasien menolak",
+  "Hemolisis",
+  "Volume tidak cukup",
+  "Pasien belum puasa",
+  "Pasien pingsan / tidak memungkinkan",
+];
 
 function dasarKode(jenis) {
   const teks = String(jenis || "Lainnya")

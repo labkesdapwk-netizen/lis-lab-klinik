@@ -80,8 +80,14 @@ export async function buatSpesimenOrder(base44, { me, order, items, sampel_luar 
   return rencana;
 }
 
-/** Simpan sampling: tepat 2 identitas dicocokkan, waktu & petugas diisi server. */
-export async function simpanSampling(base44, { order_id, identitas_dicek, lokasi_ambil, volume }) {
+/**
+ * Simpan sampling: minimal 2 identitas dicocokkan, status per tabung (terambil / gagal /
+ * ditunda + alasan), status puasa; waktu & petugas diisi server.
+ */
+export async function simpanSampling(
+  base44,
+  { order_id, identitas_dicek, lokasi_ambil, volume, tabung = {}, puasa = {} }
+) {
   const me = await base44.auth.me();
   const svc = base44.asServiceRole;
   const order = await svc.entities.Order.get(order_id);
@@ -109,8 +115,43 @@ export async function simpanSampling(base44, { order_id, identitas_dicek, lokasi
     throw new Error("Tidak ada spesimen yang menunggu sampling pada order ini.");
   }
 
-  const now = new Date().toISOString();
+  const identitas = [...new Set(identitas_dicek || [])];
+  if (identitas.length < 2) throw new Error("Cocokkan minimal 2 identitas pasien.");
+
+  // Tabung tanpa status dianggap terambil (kompatibel dengan klien lama).
+  const statusOf = (sp) => tabung?.[sp.id]?.status || "terambil";
   for (const sp of tunggu) {
+    const t = tabung?.[sp.id];
+    if (t && t.status !== "terambil" && String(t.alasan || "").trim().length < 3) {
+      throw new Error(`Isi alasan untuk tabung ${sp.barcode} yang ${t.status}.`);
+    }
+  }
+  const diambil = tunggu.filter((sp) => statusOf(sp) === "terambil");
+
+  const now = new Date().toISOString();
+  const namaPetugas = String(me.full_name || "").trim() || me.email;
+  const puasaStatus = puasa?.status === "ya" || puasa?.status === "tidak" ? puasa.status : "";
+  const puasaJam =
+    puasaStatus === "ya" && Number.isFinite(Number(puasa?.jam)) ? Number(puasa.jam) : null;
+
+  for (const sp of tunggu) {
+    const st = statusOf(sp);
+    if (st !== "terambil") {
+      // Gagal / ditunda: tetap menunggu sampling, kendala dicatat untuk percobaan berikutnya.
+      await auditedWrite(base44, {
+        tabel: "Specimen",
+        aksi: "update",
+        id: sp.id,
+        me,
+        data: {
+          sampling_kendala: st,
+          sampling_kendala_alasan: String(tabung[sp.id].alasan || "").trim(),
+          sampling_kendala_waktu: now,
+          sampling_kendala_oleh: namaPetugas,
+        },
+      });
+      continue;
+    }
     await auditedWrite(base44, {
       tabel: "Specimen",
       aksi: "update",
@@ -121,14 +162,19 @@ export async function simpanSampling(base44, { order_id, identitas_dicek, lokasi
         // Waktu pengambilan di faskes perujuk (sampel kiriman) tidak ditimpa.
         waktu_ambil: sp.waktu_ambil || now,
         pengambil_email: me.email,
+        pengambil_nama: sp.pengambil_nama || namaPetugas,
         lokasi_ambil: String(lokasi_ambil || order.lokasi_pengambilan || ""),
         volume: String(volume?.[sp.id] ?? sp.volume ?? ""),
-        identitas_dicek,
+        identitas_dicek: identitas,
+        sampling_kendala: "",
+        sampling_kendala_alasan: "",
+        puasa: puasaStatus,
+        lama_puasa_jam: puasaJam,
       },
     });
   }
 
-  if (["terdaftar", "perlu_sampel_ulang"].includes(order.status)) {
+  if (diambil.length && ["terdaftar", "perlu_sampel_ulang"].includes(order.status)) {
     await auditedWrite(base44, {
       tabel: "Order",
       aksi: "update",
@@ -139,7 +185,7 @@ export async function simpanSampling(base44, { order_id, identitas_dicek, lokasi
     });
   }
 
-  return { jumlah: tunggu.length };
+  return { jumlah: diambil.length, kendala: tunggu.length - diambil.length };
 }
 
 /** Terima spesimen: hanya yang sudah diambil. */

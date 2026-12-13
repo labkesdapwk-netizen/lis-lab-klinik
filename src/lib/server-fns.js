@@ -435,17 +435,37 @@ export const saranDokterPengirimFn = createServerFn({ method: "POST" })
 
 // ——— Spesimen: sampling, penerimaan, ambil ulang, penyimpanan ———
 
-const Identitas = z.enum(["nama", "tgl_lahir", "no_registrasi", "nik"]);
 
-/** Simpan sampling — tepat 2 identitas dicocokkan dengan pasien. */
+const IdentitasSampling = z.enum(["nama", "tgl_lahir", "nik", "alamat"]);
+
+/** Simpan sampling — minimal 2 identitas disebutkan pasien; status per tabung. */
 export const simpanSamplingFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(
     z.object({
       order_id: z.string().min(1),
-      identitas_dicek: z.array(Identitas).length(2),
+      identitas_dicek: z
+        .array(IdentitasSampling)
+        .min(2, "Cocokkan minimal 2 identitas pasien")
+        .max(4)
+        .refine((a) => new Set(a).size === a.length, "Identitas ganda"),
       lokasi_ambil: z.string().max(160).optional(),
       volume: z.record(z.string(), z.string().max(60)).optional(),
+      tabung: z
+        .record(
+          z.string(),
+          z.object({
+            status: z.enum(["terambil", "gagal", "ditunda"]),
+            alasan: z.string().max(300).optional(),
+          })
+        )
+        .optional(),
+      puasa: z
+        .object({
+          status: z.enum(["ya", "tidak", ""]).optional(),
+          jam: z.number().min(0).max(72).nullable().optional(),
+        })
+        .optional(),
     })
   )
   .handler(async ({ data, context }) => simpanSampling(context.getBase44(), data));
