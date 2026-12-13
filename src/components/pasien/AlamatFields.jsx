@@ -365,18 +365,20 @@ export function AlamatFields({
             />
           </div>
 
-          <JalanField
-            value={form.alamat_jalan || ""}
-            onChange={(v) => set("alamat_jalan", v)}
-            desaKode={form.desa_kode}
-            perlu={perlu("alamat_jalan")}
-          />
-
-          <div className="grid grid-cols-2 gap-2">
+          {/* Jalan + RT + RW satu baris (layar sempit: RT/RW turun ke bawah). */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_68px_68px]">
+            <div className="col-span-2 sm:col-span-1">
+              <JalanField
+                value={form.alamat_jalan || ""}
+                onChange={(v) => set("alamat_jalan", v)}
+                desaKode={form.desa_kode}
+                perlu={perlu("alamat_jalan")}
+              />
+            </div>
             <Field label="RT">
               <Input
                 inputMode="numeric"
-                placeholder="mis. 02"
+                placeholder="02"
                 className={perlu("rt") ? kuning : ""}
                 value={form.rt || ""}
                 onChange={(e) => set("rt", e.target.value.replace(/\D/g, "").slice(0, 3))}
@@ -385,7 +387,7 @@ export function AlamatFields({
             <Field label="RW">
               <Input
                 inputMode="numeric"
-                placeholder="mis. 05"
+                placeholder="05"
                 className={perlu("rw") ? kuning : ""}
                 value={form.rw || ""}
                 onChange={(e) => set("rw", e.target.value.replace(/\D/g, "").slice(0, 3))}
