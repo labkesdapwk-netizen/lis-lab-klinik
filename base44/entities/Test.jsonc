@@ -36,6 +36,11 @@
         "blue"
       ]
     },
+    "dapat_dipesan": {
+      "type": "boolean",
+      "default": true,
+      "title": "Bisa dipesan di pendaftaran (false = parameter hasil, dipesan lewat paket)"
+    },
     "jenis_spesimen": {
       "type": "string",
       "title": "Jenis spesimen"

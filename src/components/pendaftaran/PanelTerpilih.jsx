@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Loader2, Save, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { rupiah } from "@/lib/format";
 import { jumlahLabel } from "@/lib/spesimen";
+import { cn } from "@/lib/utils";
 
 /** Daftar pemeriksaan terpilih: kolom kanan (desktop) / bar bawah (layar sempit). */
 export function PanelTerpilih({
@@ -15,14 +16,15 @@ export function PanelTerpilih({
   onHapusTes,
   onHapusPaket,
   onKosongkan,
+  cito = false,
+  onSave,
+  saving = false,
+  kurangJumlah = 0,
 }) {
   const [buka, setBuka] = useState(false);
 
   const paketAktif = useMemo(() => Object.values(paketDipilih), [paketDipilih]);
-  const satuan = useMemo(
-    () => tes.filter((t) => !dariPaket?.has?.(t.kode)),
-    [tes, dariPaket]
-  );
+  const satuan = useMemo(() => tes.filter((t) => !dariPaket?.has?.(t.kode)), [tes, dariPaket]);
 
   const spesimen = useMemo(() => {
     const map = new Map();
@@ -33,10 +35,7 @@ export function PanelTerpilih({
     return [...map.entries()];
   }, [tes]);
 
-  const totalBpjs = useMemo(
-    () => tes.reduce((n, t) => n + (Number(t.tarif_bpjs) || 0), 0),
-    [tes]
-  );
+  const totalBpjs = useMemo(() => tes.reduce((n, t) => n + (Number(t.tarif_bpjs) || 0), 0), [tes]);
   const total = penjamin === "bpjs" ? totalBpjs : Number(biaya?.total) || 0;
 
   const isi = (
@@ -74,10 +73,7 @@ export function PanelTerpilih({
                   const kodePaket = Array.isArray(p.test_kode) ? p.test_kode : [];
                   const isiPaket = tes.filter((t) => kodePaket.includes(t.kode));
                   return (
-                    <li
-                      key={kunci}
-                      className="rounded border border-sky-200 bg-sky-50 px-1.5 py-1"
-                    >
+                    <li key={kunci} className="rounded border border-sky-200 bg-sky-50 px-1.5 py-1">
                       <div className="flex items-start gap-1">
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[11px] font-semibold text-sky-900">
@@ -179,6 +175,11 @@ export function PanelTerpilih({
         <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-border bg-card px-3 py-2 shadow-[0_-2px_8px_rgba(0,0,0,0.08)]">
           <div className="min-w-0 flex-1">
             <p className="truncate text-[11px] font-semibold">
+              {cito ? (
+                <span className="mr-1 rounded bg-red-600 px-1 py-px text-[10px] font-bold text-white">
+                  CITO
+                </span>
+              ) : null}
               {tes.length} tes · {jumlahLabel(spesimen.map(([sp]) => sp))} label
             </p>
             <p className="tnum text-[11px] text-muted-foreground">
@@ -206,6 +207,21 @@ export function PanelTerpilih({
               </>
             )}
           </Button>
+          {onSave ? (
+            <Button
+              type="button"
+              size="sm"
+              className={cn("h-7 gap-1 text-[11px]", cito && "bg-red-600 hover:bg-red-700")}
+              onClick={onSave}
+              disabled={saving}
+              title={
+                kurangJumlah ? `${kurangJumlah} isian belum lengkap` : "Simpan order (Ctrl+Enter)"
+              }
+            >
+              {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
+              Simpan{kurangJumlah ? ` (${kurangJumlah})` : ""}
+            </Button>
+          ) : null}
         </div>
       </div>
     </>

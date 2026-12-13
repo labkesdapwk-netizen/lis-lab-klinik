@@ -42,8 +42,12 @@ export function TopBar({ user, onOpenMenu }) {
       </button>
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-semibold leading-tight text-foreground">
-          UPTD Laboratorium Kesehatan Kabupaten Purwakarta
+        <p
+          className="truncate text-[13px] font-semibold leading-tight text-foreground"
+          title="UPTD Laboratorium Kesehatan Kabupaten Purwakarta"
+        >
+          <span className="xl:hidden">UPTD Labkes Kab. Purwakarta</span>
+          <span className="hidden xl:inline">UPTD Laboratorium Kesehatan Kabupaten Purwakarta</span>
         </p>
         <p className="hidden text-[11px] leading-tight text-muted-foreground sm:block">
           Jl. Kapten Halim No.1, Purwakarta · Layanan Laboratorium Klinik
@@ -68,7 +72,9 @@ export function TopBar({ user, onOpenMenu }) {
         <p className="truncate text-[12px] font-medium leading-tight text-foreground">
           {user?.full_name || user?.email || "—"}
         </p>
-        <p className="truncate text-[11px] leading-tight text-muted-foreground">{user?.email}</p>
+        {user?.full_name && user.full_name !== user?.email ? (
+          <p className="truncate text-[11px] leading-tight text-muted-foreground">{user?.email}</p>
+        ) : null}
       </div>
 
       <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 px-2 text-[12px]" title="Ganti password">

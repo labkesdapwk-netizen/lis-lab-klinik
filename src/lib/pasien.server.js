@@ -220,13 +220,28 @@ export async function kunjunganTerakhir(base44, { patient_id } = {}) {
   );
   const items = daftar(itemRes);
 
-  return orders.map((o) => ({
-    id: o.id,
-    no_lab: o.no_lab || "",
-    tanggal: o.tgl_order || o.created_date || "",
-    status: o.status || "",
-    tes: items.filter((i) => i.order_id === o.id).map((i) => i.test_nama),
-  }));
+  return orders.map((o) => {
+    const milik = items.filter((i) => i.order_id === o.id);
+    const paket = [];
+    milik.forEach((i) => {
+      const kode = i.paket_kode || "";
+      if (kode && !paket.some((p) => p.kode === kode)) {
+        paket.push({ kode, nama: i.paket_nama || kode });
+      }
+    });
+    return {
+      id: o.id,
+      no_lab: o.no_lab || "",
+      tanggal: o.tgl_order || o.created_date || "",
+      status: o.status || "",
+      tes: milik.map((i) => i.test_nama),
+      paket,
+      satuan: milik
+        .filter((i) => !i.paket_kode)
+        .map((i) => ({ kode: i.test_kode, nama: i.test_nama })),
+      kode_tes: milik.map((i) => i.test_kode).filter(Boolean),
+    };
+  });
 }
 
 /**

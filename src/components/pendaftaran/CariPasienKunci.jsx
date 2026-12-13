@@ -42,6 +42,8 @@ export function CariPasienKunci({
   onTerapkan,
   onSaranBpjs,
   onFokus,
+  onUlangi,
+  onKunjungan,
 }) {
   const cariKunci = useServerFn(cariPasienKunciFn);
   const cekNik = useServerFn(cekPesertaNikFn);
@@ -71,13 +73,20 @@ export function CariPasienKunci({
   useEffect(() => {
     let hidup = true;
     setKunjungan([]);
+    onKunjungan?.([]);
     if (!patient?.id) return undefined;
     muatKunjungan({ data: { patient_id: patient.id } })
-      .then((rows) => hidup && setKunjungan(rows || []))
+      .then((rows) => {
+        if (!hidup) return;
+        setKunjungan(rows || []);
+        onKunjungan?.(rows || []);
+      })
       .catch(() => hidup && setKunjungan([]));
     return () => {
       hidup = false;
     };
+    // onKunjungan sengaja tidak jadi dependensi (callback dari induk berubah tiap render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patient?.id, muatKunjungan]);
 
   const angkaKetik = angkaSaja(kunci);
@@ -226,6 +235,7 @@ export function CariPasienKunci({
             <span className="relative block">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                autoFocus
                 className="tnum h-10 pl-8"
                 value={kunci}
                 autoComplete="off"
@@ -407,7 +417,7 @@ export function CariPasienKunci({
         </p>
       ) : null}
 
-      {patient ? <KartuPasienLama patient={patient} kunjungan={kunjungan} /> : null}
+      {patient ? <KartuPasienLama patient={patient} kunjungan={kunjungan} onUlangi={onUlangi} /> : null}
 
       {isi && tampilKartu ? (
         <KartuStatusPeserta status={statusPcare} hasil={isi} dariCache={pcare?.dari_cache} />

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Plus, Tags } from "lucide-react";
+import { ListChecks, Plus, Tags } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTable } from "@/components/data/DataTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -115,7 +115,14 @@ function MasterPage() {
       sortable: true,
       render: (r) => (
         <div className="min-w-0">
-          <p className="truncate font-medium text-foreground">{r.nama || "—"}</p>
+          <p className="truncate font-medium text-foreground">
+            {r.nama || "—"}
+            {r.dapat_dipesan === false ? (
+              <span className="ml-1.5 rounded bg-slate-100 px-1 text-[10px] font-semibold text-slate-600">
+                parameter hasil
+              </span>
+            ) : null}
+          </p>
           <p className="truncate text-[11px] text-muted-foreground">
             {r.jenis_spesimen || "—"}
           </p>
@@ -190,6 +197,12 @@ function MasterPage() {
         actions={
           boleh ? (
             <div className="flex flex-wrap gap-2">
+              <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 text-[12px]">
+                <Link to="/master-pemeriksaan/daftar-order">
+                  <ListChecks className="h-3.5 w-3.5" />
+                  Rapikan daftar order
+                </Link>
+              </Button>
               <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 text-[12px]">
                 <Link to="/master-pemeriksaan/loinc">
                   <Tags className="h-3.5 w-3.5" />

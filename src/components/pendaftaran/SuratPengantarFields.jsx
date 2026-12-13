@@ -4,6 +4,7 @@ import { PengirimPicker } from "@/components/pendaftaran/PengirimPicker";
 import { SaranDokterPengirim } from "@/components/pendaftaran/SaranDokterPengirim";
 import { ASAL_PERUJUK, labelAsalPerujuk } from "@/lib/konsul";
 import { asalPerujukFaskes } from "@/lib/fasyankes";
+import { namaDokterValid } from "@/lib/nama-dokter";
 
 /** Isian surat pengantar untuk order jalur bawa pengantar (pengantar_luar). */
 export function SuratPengantarFields({ form, set }) {
@@ -69,6 +70,11 @@ export function SuratPengantarFields({ form, set }) {
           onChange={(e) => set("dokter_pengirim", e.target.value)}
           placeholder="mis. dr. Andi Saputra"
         />
+        {String(form.dokter_pengirim || "").trim() && !namaDokterValid(form.dokter_pengirim) ? (
+          <span className="mt-1 block text-[11px] font-medium text-red-600">
+            Tulis nama lengkap dokter, bukan hanya gelar (mis. &quot;dr. Andi Saputra&quot;).
+          </span>
+        ) : null}
         <SaranDokterPengirim
           faskes={form.nama_faskes_perujuk}
           onPick={(nama) => set("dokter_pengirim", nama)}
