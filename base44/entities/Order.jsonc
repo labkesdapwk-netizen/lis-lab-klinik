@@ -398,6 +398,10 @@
       "type": "number",
       "title": "Jumlah pemeriksaan"
     },
+    "sampling_ditolak": { "type": "boolean", "title": "Pasien menolak sampling" },
+    "sampling_ditolak_waktu": { "type": "string", "format": "date-time", "title": "Waktu penolakan sampling" },
+    "sampling_ditolak_alasan": { "type": "string", "title": "Alasan penolakan sampling" },
+    "sampling_ditolak_oleh": { "type": "string", "title": "Petugas pencatat penolakan" },
     "is_deleted": {
       "type": "boolean",
       "default": false,

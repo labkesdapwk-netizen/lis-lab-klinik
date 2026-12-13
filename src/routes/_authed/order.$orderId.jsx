@@ -547,6 +547,7 @@ function OrderDetail() {
         onOpenChange={setSheetKonsen}
         order={order}
         consent={consent}
+        specimens={specimens}
         onSaved={muat}
       />
 

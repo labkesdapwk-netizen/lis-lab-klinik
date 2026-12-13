@@ -47,6 +47,33 @@
       "format": "date-time",
       "title": "Waktu persetujuan"
     },
+    "patient_id": { "type": "string", "title": "ID pasien" },
+    "status": {
+      "type": "string",
+      "title": "Keputusan pasien",
+      "enum": ["setuju", "menolak"],
+      "default": "setuju"
+    },
+    "jenis_tindakan_kode": { "type": "string", "title": "Kode jenis tindakan" },
+    "poin_dijelaskan": {
+      "type": "array",
+      "title": "Poin yang dijelaskan",
+      "items": { "type": "string" }
+    },
+    "pernyataan": {
+      "type": "array",
+      "title": "Teks pernyataan yang ditandatangani (snapshot)",
+      "items": { "type": "string" }
+    },
+    "identitas_wali": { "type": "string", "title": "Identitas wali/penandatangan (NIK/KTP)" },
+    "alasan_menolak": { "type": "string", "title": "Alasan penolakan" },
+    "petugas_email": { "type": "string", "title": "Petugas yang menjelaskan (email)" },
+    "petugas_nama": { "type": "string", "title": "Petugas yang menjelaskan" },
+    "petugas_nip": { "type": "string", "title": "NIP petugas" },
+    "sumber_consent_id": {
+      "type": "string",
+      "title": "Memakai persetujuan order lain (kunjungan yang sama)"
+    },
     "is_deleted": {
       "type": "boolean",
       "default": false,
