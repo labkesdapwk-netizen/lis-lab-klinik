@@ -48,6 +48,7 @@ import {
 } from "@/lib/hasil.server";
 import { catatCetak, muatCetak, verifikasiCetak } from "@/lib/cetak.server";
 import { muatSurat, terbitkanSurat, verifikasiSurat } from "@/lib/surat.server";
+import { simpanPersetujuan } from "@/lib/persetujuan.server";
 import { serahkanHasil } from "@/lib/serah.server";
 import {
   ambilNomorAntrean,
@@ -574,6 +575,30 @@ export const koreksiHasilFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => koreksiHasil(context.getBase44(), data));
 
 // ——— Cetak hasil, verifikasi publik, serah hasil, laporan TAT ———
+
+/** Persetujuan / penolakan tindakan pengambilan spesimen (informed consent). */
+export const simpanPersetujuanFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      order_id: z.string().min(1),
+      id: z.string().max(64).optional(),
+      sumber_consent_id: z.string().max(64).optional(),
+      status: z.enum(["setuju", "menolak"]).optional(),
+      jenis_tindakan_kode: z.enum(["darah_vena", "darah_kapiler", "swab", "mandiri"]).optional(),
+      poin_dijelaskan: z
+        .array(z.enum(["tujuan", "prosedur", "risiko", "hak_menolak"]))
+        .max(4)
+        .optional(),
+      nama_penandatangan: z.string().max(160).optional(),
+      hubungan_dengan_pasien: z.string().max(60).optional(),
+      identitas_wali: z.string().max(60).optional(),
+      saksi: z.string().max(160).optional(),
+      alasan_menolak: z.string().max(300).optional(),
+      tanda_tangan: z.string().max(500).optional(),
+    })
+  )
+  .handler(async ({ data, context }) => simpanPersetujuan(context.getBase44(), data));
 
 export const muatCetakFn = createServerFn({ method: "POST" })
   .middleware([requireUser])

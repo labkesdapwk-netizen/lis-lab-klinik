@@ -3,6 +3,7 @@
 import { auditedWrite } from "@/lib/lab.server";
 import { rencanaSpesimen, statusOrderDariSpesimen } from "@/lib/spesimen";
 import { LOKASI_DEFAULT } from "@/lib/quicktext";
+import { persetujuanWajib } from "@/lib/persetujuan";
 
 function daftar(res) {
   return Array.isArray(res) ? res : res?.items || [];
@@ -117,6 +118,20 @@ export async function simpanSampling(
 
   const identitas = [...new Set(identitas_dicek || [])];
   if (identitas.length < 2) throw new Error("Cocokkan minimal 2 identitas pasien.");
+
+  // Informed consent: wajib untuk tindakan invasif; penolakan pasien menghentikan sampling.
+  const persetujuan = daftar(
+    await svc.entities.Consent.filter(
+      { order_id, is_deleted: { $ne: true } },
+      { sort: "-created_date", limit: 1 }
+    )
+  )[0];
+  if (persetujuan?.status === "menolak") {
+    throw new Error("Pasien menolak tindakan — sampling tidak dapat disimpan.");
+  }
+  if (!persetujuan && persetujuanWajib(tunggu)) {
+    throw new Error("Persetujuan tindakan belum ditandatangani pasien/wali.");
+  }
 
   // Tabung tanpa status dianggap terambil (kompatibel dengan klien lama).
   const statusOf = (sp) => tabung?.[sp.id]?.status || "terambil";

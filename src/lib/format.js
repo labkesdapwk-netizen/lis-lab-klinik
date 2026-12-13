@@ -26,6 +26,12 @@ export function formatTanggalWaktu(value) {
   return p ? `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}` : "—";
 }
 
+/** Jam & menit gaya Indonesia, mis. "16.35". */
+export function formatJamMenit(value) {
+  const p = partsOf(value);
+  return p ? `${p.hour}.${p.minute}` : "";
+}
+
 export function formatJam(value) {
   const p = partsOf(value);
   return p ? `${p.hour}:${p.minute}:${p.second}` : "";

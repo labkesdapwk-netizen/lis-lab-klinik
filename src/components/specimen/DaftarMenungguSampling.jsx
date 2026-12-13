@@ -109,7 +109,8 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimu
       }
       const hasil = kelompokPasien(
         orders
-          .filter((o) => per.has(o.id))
+          // Pasien menolak tindakan → tidak tertahan di antrean sampling.
+          .filter((o) => per.has(o.id) && !o.sampling_ditolak)
           .map((o) => ({ order: o, spesimen: per.get(o.id) }))
           .sort(urutAntreSampling)
       );

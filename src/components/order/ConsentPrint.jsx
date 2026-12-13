@@ -1,7 +1,11 @@
 import { formatTanggal, formatTanggalWaktu } from "@/lib/format";
+import { POIN_PENJELASAN } from "@/lib/persetujuan";
 
 /** Formulir persetujuan tindakan, dicetak A4. */
 export function ConsentPrint({ order, consent, ttdUrl }) {
+  const menolak = consent?.status === "menolak";
+  const pernyataan = Array.isArray(consent?.pernyataan) ? consent.pernyataan : [];
+  const poin = new Set(consent?.poin_dijelaskan || []);
   return (
     <div className="mx-auto w-full max-w-[180mm] bg-white p-6 text-[12px] leading-relaxed text-black">
       <header className="border-b-2 border-black pb-2 text-center">
@@ -15,7 +19,7 @@ export function ConsentPrint({ order, consent, ttdUrl }) {
       </header>
 
       <h1 className="mt-4 text-center text-[13px] font-bold uppercase underline">
-        Formulir Persetujuan Tindakan
+        {menolak ? "Formulir Penolakan Tindakan" : "Formulir Persetujuan Tindakan"}
       </h1>
 
       <table className="mt-4 w-full text-[11.5px]">
@@ -51,25 +55,68 @@ export function ConsentPrint({ order, consent, ttdUrl }) {
         </tbody>
       </table>
 
-      <p className="mt-4 text-justify">
-        Saya yang bertanda tangan di bawah ini menyatakan bahwa saya telah menerima penjelasan
-        mengenai tujuan, prosedur, manfaat, dan kemungkinan risiko tindakan tersebut di atas, serta
-        telah diberi kesempatan untuk bertanya dan memperoleh jawaban yang memadai. Dengan ini saya
-        memberikan <b>persetujuan</b> untuk dilakukan tindakan pengambilan spesimen dan pemeriksaan
-        laboratorium sebagaimana dimaksud.
-      </p>
+      {pernyataan.length ? (
+        <div className="mt-4 space-y-1 text-justify">
+          {pernyataan.map((p, i) => (
+            <p key={i} className={i === pernyataan.length - 1 ? "pt-1 font-semibold" : ""}>
+              {p}
+            </p>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-4 text-justify">
+          Saya yang bertanda tangan di bawah ini menyatakan bahwa saya telah menerima penjelasan
+          mengenai tujuan, prosedur, manfaat, dan kemungkinan risiko tindakan tersebut di atas,
+          serta telah diberi kesempatan untuk bertanya dan memperoleh jawaban yang memadai. Dengan
+          ini saya memberikan <b>persetujuan</b> untuk dilakukan tindakan pengambilan spesimen dan
+          pemeriksaan laboratorium sebagaimana dimaksud.
+        </p>
+      )}
 
-      <div className="mt-2 flex items-center gap-2 text-[11.5px]">
-        <span>Penjelasan diberikan kepada pasien/keluarga:</span>
-        <b>{consent?.penjelasan_diberikan === "ya" ? "Ya" : "Belum"}</b>
+      {menolak ? (
+        <p className="mt-2 text-[11.5px]">
+          Alasan penolakan: <b>{consent?.alasan_menolak || "—"}</b>
+        </p>
+      ) : null}
+
+      <div className="mt-2 text-[11.5px]">
+        {poin.size ? (
+          <p>
+            Poin yang dijelaskan:{" "}
+            {POIN_PENJELASAN.map((p) => `${poin.has(p.kode) ? "☑" : "☐"} ${p.label}`).join("   ")}
+          </p>
+        ) : (
+          <p>
+            Penjelasan diberikan kepada pasien/keluarga:{" "}
+            <b>{consent?.penjelasan_diberikan === "ya" ? "Ya" : "Belum"}</b>
+          </p>
+        )}
+        {consent?.petugas_nama ? (
+          <p>
+            Dijelaskan oleh: <b>{consent.petugas_nama}</b>
+            {consent.petugas_nip ? ` · NIP ${consent.petugas_nip}` : ""} ·{" "}
+            {formatTanggalWaktu(consent.waktu)}
+          </p>
+        ) : null}
+        {consent?.identitas_wali ? (
+          <p>
+            Identitas penandatangan (wali): <b>{consent.identitas_wali}</b>
+          </p>
+        ) : null}
       </div>
 
       <div className="mt-6 flex justify-between gap-8">
         <div className="w-[70mm] text-center">
-          <p className="text-[11.5px]">Yang memberi persetujuan</p>
+          <p className="text-[11.5px]">
+            {menolak ? "Yang menolak tindakan" : "Yang memberi persetujuan"}
+          </p>
           <div className="mt-1 flex h-[24mm] items-center justify-center border border-dashed border-black">
             {ttdUrl ? (
-              <img src={ttdUrl} alt="Tanda tangan" className="max-h-[22mm] max-w-full object-contain" />
+              <img
+                src={ttdUrl}
+                alt="Tanda tangan"
+                className="max-h-[22mm] max-w-full object-contain"
+              />
             ) : null}
           </div>
           <p className="mt-1 font-semibold underline">{consent?.nama_penandatangan}</p>

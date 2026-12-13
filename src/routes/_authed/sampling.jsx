@@ -22,8 +22,11 @@ import { RingkasOrder } from "@/components/specimen/RingkasOrder";
 import { CekIdentitas } from "@/components/specimen/CekIdentitas";
 import { DaftarMenungguSampling, sudahBayar } from "@/components/specimen/DaftarMenungguSampling";
 import { ConsentForm } from "@/components/order/ConsentForm";
+import { ConsentPrint } from "@/components/order/ConsentPrint";
+import { base44 } from "@/api/base44Client";
+import { persetujuanWajib } from "@/lib/persetujuan";
 import { daftarAktif } from "@/lib/lab-api";
-import { formatTanggalWaktu } from "@/lib/format";
+import { formatJamMenit, formatTanggalWaktu } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/common/Field";
 import { useAuth } from "@/lib/AuthContext";
@@ -154,6 +157,7 @@ function SamplingPage() {
   const [consent, setConsent] = useState(null);
   const [sheetKonsen, setSheetKonsen] = useState(false);
   const [cetak, setCetak] = useState(null);
+  const [cetakKonsen, setCetakKonsen] = useState(null);
   const [terakhir, setTerakhir] = useState(null);
   const [antre, setAntre] = useState([]);
 
@@ -238,7 +242,9 @@ function SamplingPage() {
   const butuhPuasa = perluPuasa(namaTes);
 
   const identitasOk = identitas.length >= 2;
-  const consentOk = !!consent;
+  const consentWajib = persetujuanWajib(menunggu);
+  const consentMenolak = consent?.status === "menolak";
+  const consentOk = consentMenolak ? false : !!consent || !consentWajib;
   const kurangAlasan = menunggu.filter(
     (s) =>
       tabung[s.id]?.status !== "terambil" && String(tabung[s.id]?.alasan || "").trim().length < 3
@@ -250,7 +256,7 @@ function SamplingPage() {
 
   const syarat = [
     !identitasOk && "cocokkan minimal 2 identitas",
-    !consentOk && "persetujuan tindakan",
+    !consentOk && (consentMenolak ? "pasien menolak tindakan" : "persetujuan tindakan"),
     kurangAlasan.length && "alasan tabung gagal/ditunda",
     !puasaOk && "status puasa",
   ].filter(Boolean);
@@ -412,28 +418,73 @@ function SamplingPage() {
                 selesai={consentOk}
                 aktif={identitasOk && !consentOk}
               >
-                <div className="flex flex-wrap items-center gap-2">
-                  {consent ? (
+                <div
+                  className={cn(
+                    "flex flex-wrap items-center gap-2 rounded border px-3 py-2",
+                    consentMenolak
+                      ? "border-red-300 bg-red-50 text-red-900"
+                      : consent
+                        ? "border-green-300 bg-green-50 text-green-900"
+                        : consentWajib
+                          ? "border-amber-300 bg-amber-50 text-amber-900"
+                          : "border-border bg-muted/50"
+                  )}
+                >
+                  {consent && !consentMenolak ? (
                     <CheckCircle2 className="h-4 w-4 text-green-700" />
                   ) : (
-                    <FileSignature className="h-4 w-4 text-amber-700" />
+                    <FileSignature className="h-4 w-4" />
                   )}
                   <div className="min-w-0 flex-1 text-[12px]">
                     <p className="font-semibold">
-                      {consent
-                        ? "Persetujuan tindakan sudah ditandatangani"
-                        : "Persetujuan tindakan belum diisi"}
+                      {consentMenolak
+                        ? `Pasien menolak tindakan · ${formatJamMenit(consent.waktu)}`
+                        : consent
+                          ? `Persetujuan ditandatangani ${formatJamMenit(consent.waktu)} oleh ${consent.nama_penandatangan}`
+                          : consentWajib
+                            ? "Persetujuan tindakan belum diisi"
+                            : "Persetujuan tertulis tidak wajib"}
                     </p>
-                    <p className="text-muted-foreground">
-                      {consent
-                        ? `${consent.nama_penandatangan} (${consent.hubungan_dengan_pasien}) · ${formatTanggalWaktu(consent.waktu)}`
-                        : "Jelaskan tindakan ke pasien, lalu minta tanda tangan sebelum sampel diambil."}
+                    <p className="opacity-80">
+                      {consentMenolak
+                        ? `Alasan: ${consent.alasan_menolak || "—"}. Order keluar dari antrean sampling.`
+                        : consent
+                          ? `${consent.hubungan_dengan_pasien} · ${consent.jenis_tindakan}${
+                              consent.petugas_nama
+                                ? ` · dijelaskan oleh ${consent.petugas_nama}`
+                                : ""
+                            }${consent.sumber_consent_id ? " · memakai persetujuan kunjungan ini" : ""}`
+                          : consentWajib
+                            ? "Jelaskan tindakan ke pasien, lalu minta tanda tangan sebelum sampel diambil."
+                            : "Semua spesimen ditampung sendiri oleh pasien (urine/feses)."}
                     </p>
                   </div>
+                  {consent ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5 bg-white"
+                      onClick={async () => {
+                        let url = "";
+                        try {
+                          url = (
+                            await base44.integrations.Core.CreateFileSignedUrl({
+                              file_uri: consent.tanda_tangan,
+                            })
+                          ).signed_url;
+                        } catch {
+                          url = "";
+                        }
+                        setCetakKonsen({ url });
+                      }}
+                    >
+                      <Printer className="h-3.5 w-3.5" /> Cetak / PDF
+                    </Button>
+                  ) : null}
                   <Button
                     size="sm"
                     variant={consent ? "outline" : "default"}
-                    className="gap-1.5"
+                    className={cn("gap-1.5", consent && "bg-white")}
                     onClick={() => setSheetKonsen(true)}
                   >
                     <FileSignature className="h-3.5 w-3.5" />
@@ -684,8 +735,15 @@ function SamplingPage() {
           onOpenChange={setSheetKonsen}
           order={hasil.order}
           consent={consent}
+          specimens={menunggu.length ? menunggu : hasil.specimens}
           onSaved={() => muatConsent(hasil.order.id)}
         />
+      ) : null}
+
+      {hasil && consent ? (
+        <PrintArea aktif={!!cetakKonsen} page="A4" onSelesai={() => setCetakKonsen(null)}>
+          <ConsentPrint order={hasil.order} consent={consent} ttdUrl={cetakKonsen?.url || ""} />
+        </PrintArea>
       ) : null}
 
       {hasil ? (
