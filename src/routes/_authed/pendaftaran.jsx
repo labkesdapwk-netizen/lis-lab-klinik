@@ -16,6 +16,7 @@ import { PeringatanBpjs } from "@/components/pendaftaran/PeringatanBpjs";
 import { PatientSheet } from "@/components/pasien/PatientSheet";
 import { daftarAktif } from "@/lib/lab-api";
 import { daftarDokter, dokterBawaan } from "@/lib/dokter";
+import { namaDokterValid } from "@/lib/nama-dokter";
 import { labelAsalPerujuk } from "@/lib/konsul";
 import { LOKASI_DEFAULT, LOKASI_SAMPEL_KIRIMAN } from "@/lib/quicktext";
 import { WILAYAH_DEFAULT } from "@/lib/wilayah";
@@ -32,6 +33,8 @@ import { periksaFrekuensiBpjs } from "@/lib/frekuensi-bpjs";
 import { kodeDicover, pisahCakupan } from "@/lib/fktp-mitra";
 import { labelProgram, programProlanis, saranKlinisProlanis } from "@/lib/prolanis";
 import { ICD10_BAWAAN } from "@/lib/icd10";
+import { lompatKeIsian } from "@/lib/lompat-isian";
+import { formatTanggal } from "@/lib/format";
 import { useAuth } from "@/lib/AuthContext";
 import { canCekPcare, canRegister } from "@/lib/roles";
 
@@ -89,6 +92,9 @@ const KOSONG_PASIEN_BARU = {
   no_hp: "",
 };
 
+/** Peringatan order ganda: tes yang sama dalam sekian hari terakhir. */
+const HARI_ORDER_GANDA = 7;
+
 /** Isian wajib jalur bawa surat pengantar. */
 const WAJIB_PENGANTAR = [
   ["asal_perujuk", "asal perujuk"],
@@ -135,6 +141,7 @@ function PendaftaranPage() {
   const [sheetPasien, setSheetPasien] = useState(false);
   const [saving, setSaving] = useState(false);
   const [riwayatBpjs, setRiwayatBpjs] = useState([]);
+  const [kunjunganPasien, setKunjunganPasien] = useState([]);
   const [pcare, setPcare] = useState({
     memuat: false,
     status: "belum_dicek",
@@ -390,6 +397,37 @@ function PendaftaranPage() {
     });
   }
 
+  /** "Ulangi order": centang lagi paket & tes satuan dari kunjungan sebelumnya. */
+  function ulangiOrder(k) {
+    const petaPaket = new Map(paketMaster.map((p) => [p.kode || p.id, p]));
+    const tambahPaket = {};
+    const tambahTes = {};
+    const hilang = [];
+    (k.paket || []).forEach((pk) => {
+      const p = petaPaket.get(pk.kode);
+      if (!p || p.aktif === false) hilang.push(pk.nama);
+      else if (!paketDipilih[pk.kode]) tambahPaket[pk.kode] = p;
+    });
+    (k.satuan || []).forEach((it) => {
+      const t = petaTest.get(it.kode);
+      if (!t || t.aktif === false) hilang.push(it.nama);
+      else if (!selected[it.kode]) tambahTes[it.kode] = t;
+    });
+    const n = Object.keys(tambahPaket).length + Object.keys(tambahTes).length;
+    if (n) {
+      setPaketDipilih((prev) => ({ ...prev, ...tambahPaket }));
+      setSelected((prev) => ({ ...prev, ...tambahTes }));
+    }
+    if (!form.sumber_permintaan) set("sumber_permintaan", "pengantar_luar");
+    if (hilang.length) {
+      toast.warning(`Tidak tersedia lagi di master: ${hilang.join(", ")}`);
+    } else if (n) {
+      toast.success(`${n} paket/pemeriksaan dari ${k.no_lab || "kunjungan lalu"} dicentang.`);
+    } else {
+      toast.info("Semua pemeriksaan kunjungan itu sudah tercentang.");
+    }
+  }
+
   function togglePaket(p) {
     const kunci = p.kode || p.id;
     setPaketDipilih((prev) => {
@@ -452,6 +490,21 @@ function PendaftaranPage() {
     });
     return [...map.values()];
   }, [dariPaket, petaTest, selected]);
+
+  /** Tes terpilih yang sudah dipesan pasien ini dalam 7 hari terakhir (cegah order ganda). */
+  const tesGanda = useMemo(() => {
+    if (!kunjunganPasien.length || !tes.length) return [];
+    const batas = Date.now() - HARI_ORDER_GANDA * 24 * 3600 * 1000;
+    const hasil = [];
+    tes.forEach((t) => {
+      const k = kunjunganPasien.find((v) => {
+        const w = Date.parse(v.tanggal);
+        return Number.isFinite(w) && w >= batas && (v.kode_tes || []).includes(t.kode);
+      });
+      if (k) hasil.push({ nama: t.nama, tanggal: k.tanggal, no_lab: k.no_lab });
+    });
+    return hasil;
+  }, [kunjunganPasien, tes]);
 
   /** Total tarif: paket memakai tarif paket, tes satuan di luar paket memakai tarif tes. */
   const biaya = useMemo(() => {
@@ -540,6 +593,9 @@ function PendaftaranPage() {
       WAJIB_PENGANTAR.forEach(([k, label]) => {
         if (!String(form[k] || "").trim()) arr.push(label);
       });
+      if (String(form.dokter_pengirim || "").trim() && !namaDokterValid(form.dokter_pengirim)) {
+        arr.push("nama dokter pengirim lengkap");
+      }
       if (!tes.length) arr.push("pemeriksaan");
       if (form.lokasi_pengambilan === LOKASI_SAMPEL_KIRIMAN) {
         if (!form.waktu_ambil_luar) arr.push("waktu pengambilan sampel");
@@ -549,9 +605,23 @@ function PendaftaranPage() {
     return arr;
   }, [patient, pasienBaru, form, tes]);
 
+  // Ctrl+Enter (⌘+Enter) = Simpan order dari mana saja di halaman ini.
+  const simpanRef = useRef(null);
+  useEffect(() => {
+    function onKey(e) {
+      if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      simpanRef.current?.();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   async function simpan() {
+    if (saving) return;
     if (kurang.length) {
       toast.error(`Lengkapi: ${kurang.join(", ")}`);
+      lompatKeIsian(kurang[0]);
       return;
     }
     setSaving(true);
@@ -643,6 +713,7 @@ function PendaftaranPage() {
       setSaving(false);
     }
   }
+  simpanRef.current = simpan;
 
   if (!boleh) {
     return (
@@ -683,6 +754,8 @@ function PendaftaranPage() {
                 onPcare={terapkanHasilPcare}
                 onTerapkan={terapkanPcare}
                 onSaranBpjs={() => set("penjamin", "bpjs")}
+                onUlangi={ulangiOrder}
+                onKunjungan={setKunjunganPasien}
                 onFokus={(target) =>
                   fokusKe(target === "nama" ? "pasien-baru-nama" : "sumber-permintaan")
                 }
@@ -719,6 +792,7 @@ function PendaftaranPage() {
             title="Penjamin"
             description="Umum, BPJS (Prolanis/skrining), atau FKTP mitra — menentukan siapa yang membayar"
           >
+            <div id="isian-penjamin">
             <PenjaminBpjsField
               form={form}
               set={set}
@@ -730,6 +804,7 @@ function PendaftaranPage() {
               fktpList={fktpList}
               cakupan={cakupanFktp}
             />
+            </div>
           </Panel>
 
           {!form.sumber_permintaan ? (
@@ -785,6 +860,25 @@ function PendaftaranPage() {
                     onToggleTest={toggleTest}
                     onTogglePaket={togglePaket}
                   />
+                  {tesGanda.length ? (
+                    <div className="rounded border border-amber-300 bg-amber-50 px-2.5 py-2 text-[12px] text-amber-900">
+                      <p className="font-semibold">
+                        Kemungkinan order ganda — sudah dipesan dalam {HARI_ORDER_GANDA} hari
+                        terakhir:
+                      </p>
+                      <ul className="mt-0.5 list-disc pl-4">
+                        {tesGanda.map((g) => (
+                          <li key={g.nama}>
+                            {g.nama} · {formatTanggal(g.tanggal)}
+                            {g.no_lab ? ` (${g.no_lab})` : ""}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="mt-0.5 text-[11px]">
+                        Pastikan memang diminta ulang di surat pengantar.
+                      </p>
+                    </div>
+                  ) : null}
                   {form.penjamin === "bpjs" ? (
                     <PeringatanBpjs peringatan={peringatanBpjs} />
                   ) : null}
@@ -806,6 +900,10 @@ function PendaftaranPage() {
               onHapusTes={hapusTes}
               onHapusPaket={togglePaket}
               onKosongkan={kosongkanPemeriksaan}
+              cito={form.prioritas === "cito"}
+              onSave={simpan}
+              saving={saving}
+              kurangJumlah={kurang.length}
             />
           ) : null}
           <OrderSummary

@@ -5,6 +5,7 @@ import QuickTextInput from "@/components/quicktext/QuickTextInput";
 import QuickTextTextarea from "@/components/quicktext/QuickTextTextarea";
 import { DIAGNOSIS_CEPAT } from "@/lib/diagnosis-cepat";
 import { LOKASI_SAMPEL_KIRIMAN } from "@/lib/quicktext";
+import { ICD10_BAWAAN } from "@/lib/icd10";
 import { cn } from "@/lib/utils";
 
 const TIDAK_TERCANTUM = "Tidak tercantum di pengantar";
@@ -17,6 +18,14 @@ export function DataKlinisForm({ form, set, dokter = [], saranAsal = [] }) {
   /** Pilih diagnosis cepat sekaligus isi saran obat & lama konsumsi (masih dapat diubah). */
   function pilihCepat(t) {
     set("diagnosis_klinis", t.teks);
+    // Isi ICD-10 hanya bila kode masih bawaan / kosong / berasal dari chip lain (tidak menimpa ketikan).
+    const kodeSekarang = String(form.diagnosis_icd10_kode || "").trim();
+    const dariChip = DIAGNOSIS_CEPAT.some((d) => d.icd?.kode === kodeSekarang);
+    if (!kodeSekarang || kodeSekarang === ICD10_BAWAAN.kode || dariChip) {
+      const icd = t.icd || ICD10_BAWAAN;
+      set("diagnosis_icd10_kode", icd.kode);
+      set("diagnosis_icd10_display", icd.display);
+    }
     if (t.obat) set("obat_dikonsumsi", t.obat);
     if (t.lama) set("lama_konsumsi_obat", t.lama);
   }
@@ -65,6 +74,7 @@ export function DataKlinisForm({ form, set, dokter = [], saranAsal = [] }) {
               )}
             >
               {t.teks}
+              {t.icd ? <span className="ml-1 opacity-60">{t.icd.kode}</span> : null}
             </button>
           ))}
         </div>

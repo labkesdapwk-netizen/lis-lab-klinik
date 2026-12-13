@@ -8,6 +8,8 @@ import { namaBersapaan } from "@/lib/pasien";
 import { LABEL_LAYANAN_BPJS } from "@/lib/frekuensi-bpjs";
 import { metaPcare } from "@/lib/pcare";
 import { jumlahLabel } from "@/lib/spesimen";
+import { lompatKeIsian } from "@/lib/lompat-isian";
+import { cn } from "@/lib/utils";
 
 const BIAYA_KOSONG = { total: 0, paket: [], satuan: { jumlah: 0, total: 0 } };
 
@@ -38,10 +40,7 @@ export function OrderSummary({
   const bpjs = form.penjamin === "bpjs";
 
   /** Total tarif BPJS non kapitasi dari seluruh tes terpilih. */
-  const tarifBpjs = useMemo(
-    () => tes.reduce((n, t) => n + (Number(t.tarif_bpjs) || 0), 0),
-    [tes]
-  );
+  const tarifBpjs = useMemo(() => tes.reduce((n, t) => n + (Number(t.tarif_bpjs) || 0), 0), [tes]);
   const tanpaTarifBpjs = tes.filter((t) => !Number(t.tarif_bpjs)).length;
 
   return (
@@ -70,9 +69,7 @@ export function OrderSummary({
         </div>
       ) : pasienBaru?.nama ? (
         <div>
-          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-            Pasien baru
-          </p>
+          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Pasien baru</p>
           <p className="truncate text-[13px] font-bold">
             {namaBersapaan({ ...pasienBaru, status_perkawinan: "" })}
           </p>
@@ -124,9 +121,7 @@ export function OrderSummary({
             <>
               <p className="tnum truncate text-muted-foreground">
                 {form.no_kartu_bpjs || "No. kartu belum diisi"}
-                {form.jenis_layanan_bpjs
-                  ? ` · ${LABEL_LAYANAN_BPJS[form.jenis_layanan_bpjs]}`
-                  : ""}
+                {form.jenis_layanan_bpjs ? ` · ${LABEL_LAYANAN_BPJS[form.jenis_layanan_bpjs]}` : ""}
               </p>
               <div className="mt-0.5 flex flex-wrap items-center gap-1">
                 <StatusBadge tone={metaPcare(pcare?.status).tone}>
@@ -214,9 +209,7 @@ export function OrderSummary({
           <p className="text-[10px] uppercase tracking-wide text-emerald-800">
             Total tarif BPJS (non kapitasi)
           </p>
-          <p className="tnum text-[14px] font-bold text-emerald-900">
-            Rp {rupiah(tarifBpjs)}
-          </p>
+          <p className="tnum text-[14px] font-bold text-emerald-900">Rp {rupiah(tarifBpjs)}</p>
           <p className="text-[10px] text-emerald-800">
             {tes.length} tes
             {tanpaTarifBpjs ? ` · ${tanpaTarifBpjs} tes tanpa tarif BPJS` : ""}
@@ -225,14 +218,39 @@ export function OrderSummary({
       ) : null}
 
       {kurang.length ? (
-        <p className="rounded border border-yellow-300 bg-yellow-50 px-2 py-1 text-[11px] text-yellow-900">
-          Lengkapi: {kurang.join(", ")}
-        </p>
+        <div className="rounded border border-yellow-300 bg-yellow-50 px-2 py-1.5 text-[11px] text-yellow-900">
+          <p className="mb-1 font-semibold">
+            Belum lengkap ({kurang.length}) — klik untuk ke isian:
+          </p>
+          <ul className="flex flex-wrap gap-1">
+            {kurang.map((k) => (
+              <li key={k}>
+                <button
+                  type="button"
+                  onClick={() => lompatKeIsian(k)}
+                  className="rounded border border-yellow-400 bg-white px-1.5 py-0.5 font-medium hover:bg-yellow-100"
+                >
+                  {k}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
 
-      <Button className="w-full" size="sm" disabled={saving || kurang.length > 0} onClick={onSave}>
-        {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-        Simpan order
+      <Button
+        className={cn("w-full", form.prioritas === "cito" && "bg-red-600 hover:bg-red-700")}
+        size="sm"
+        disabled={saving}
+        onClick={onSave}
+        title="Simpan order (Ctrl+Enter)"
+      >
+        {saving ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <Save className="h-3.5 w-3.5" />
+        )}
+        Simpan order{form.prioritas === "cito" ? " · CITO" : ""}
       </Button>
     </div>
   );

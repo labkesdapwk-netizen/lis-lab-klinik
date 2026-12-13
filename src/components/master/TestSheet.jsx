@@ -53,6 +53,7 @@ const KOSONG = {
   nilai_normal_teks: "",
   tes_narkoba: false,
   dasar_surat: [],
+  dapat_dipesan: true,
 };
 
 /** Teks bebas (satu opsi per baris atau dipisah koma) → daftar opsi hasil. */
@@ -120,6 +121,7 @@ export function TestSheet({ open, onOpenChange, test, onSaved }) {
             nilai_normal_teks: test.nilai_normal_teks || "",
             tes_narkoba: !!test.tes_narkoba,
             dasar_surat: Array.isArray(test.dasar_surat) ? test.dasar_surat : [],
+            dapat_dipesan: test.dapat_dipesan !== false,
           }
         : KOSONG
     );
@@ -177,6 +179,7 @@ export function TestSheet({ open, onOpenChange, test, onSaved }) {
             nilai_normal_teks: (form.nilai_normal_teks || "").trim(),
             tes_narkoba: !!form.tes_narkoba,
             dasar_surat: form.dasar_surat || [],
+            dapat_dipesan: form.dapat_dipesan !== false,
           },
         },
       });
@@ -219,6 +222,22 @@ export function TestSheet({ open, onOpenChange, test, onSaved }) {
           <Field label="Nama pemeriksaan" required>
             <Input value={form.nama} onChange={(e) => set("nama", e.target.value)} />
           </Field>
+
+          <label className="flex items-start gap-2 rounded border border-border bg-muted/40 p-2.5 text-[12px]">
+            <input
+              type="checkbox"
+              className="mt-0.5 accent-teal-600"
+              checked={form.dapat_dipesan !== false}
+              onChange={(e) => set("dapat_dipesan", e.target.checked)}
+            />
+            <span>
+              <span className="font-semibold">Bisa dipesan di pendaftaran</span>
+              <span className="block text-muted-foreground">
+                Hapus centang untuk parameter hasil (mis. Kesan GDT, Stadium malaria) — tetap ikut
+                lewat paketnya, tapi tidak tampil sebagai pilihan di form order.
+              </span>
+            </span>
+          </label>
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="Tarif (Rp)" hint="Tarif pemeriksaan satuan.">

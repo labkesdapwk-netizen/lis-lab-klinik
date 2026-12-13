@@ -1,4 +1,6 @@
 // Saran nama dokter pengirim berdasarkan riwayat order dari faskes perujuk yang sama.
+import { namaDokterValid } from "@/lib/nama-dokter";
+
 function daftar(res) {
   return Array.isArray(res) ? res : res?.items || [];
 }
@@ -33,7 +35,7 @@ export async function saranDokterPengirim(base44, { faskes }) {
   const peta = new Map();
   rows.forEach((r, i) => {
     const nama = String(r.dokter_pengirim || "").trim();
-    if (!nama) return;
+    if (!nama || !namaDokterValid(nama)) return;
     const kunci = norm(nama);
     const waktu = r.tgl_permintaan || r.tgl_order || r.created_date || "";
     const ada = peta.get(kunci);

@@ -59,12 +59,12 @@ export function SidebarNav({ user, onNavigate }) {
         })}
       </nav>
 
-      <div className="border-t border-white/10 px-4 py-3">
-        <p className="text-[11px] leading-relaxed text-slate-400">
-          KMK HK.01.07/MENKES/2011/2022
-        </p>
-        <p className="text-[11px] leading-relaxed text-slate-500">
-          SK Kadinkes 400.7.1/389-Dinkes/X/2023
+      <div
+        className="border-t border-white/10 px-4 py-2"
+        title={"Dasar hukum:\nKMK HK.01.07/MENKES/2011/2022\nSK Kadinkes 400.7.1/389-Dinkes/X/2023"}
+      >
+        <p className="text-[10.5px] leading-relaxed text-slate-500">
+          Dasar hukum: KMK 2011/2022 · SK Kadinkes 389/2023
         </p>
       </div>
     </div>

@@ -1,6 +1,8 @@
 // Teks cepat diagnosis klinis pada formulir permintaan pemeriksaan.
 // Setiap pilihan juga membawa saran obat & lama konsumsi yang umum untuk diagnosis tersebut.
 // Semua nilai hanya saran — pengguna tetap boleh mengubah atau menulis sendiri.
+// `icd` = kode ICD-10 yang diisikan otomatis bila kode masih bawaan (Z01.7).
+// PEMETAAN ICD PERLU DICEK DOKTER PENANGGUNG JAWAB sebelum dipakai luas.
 export const DIAGNOSIS_CEPAT = [
   {
     teks: "Pemeriksaan kesehatan berkala",
@@ -9,11 +11,13 @@ export const DIAGNOSIS_CEPAT = [
   },
   {
     teks: "Demam tifoid",
+    icd: { kode: "A01.0", display: "Typhoid fever (Demam tifoid)" },
     obat: "Antibiotik (sefiksim/azitromisin) sesuai resep dokter",
     lama: "3–5 hari",
   },
   {
     teks: "Demam berdarah dengue",
+    icd: { kode: "A91", display: "Dengue haemorrhagic fever (Demam berdarah dengue)" },
     obat: "Parasetamol",
     lama: "3–5 hari",
   },
@@ -29,6 +33,7 @@ export const DIAGNOSIS_CEPAT = [
   },
   {
     teks: "Hipertensi",
+    icd: { kode: "I10", display: "Essential (primary) hypertension (Hipertensi esensial)" },
     obat: "Amlodipin / kaptopril sesuai resep dokter",
     lama: "rutin jangka panjang",
   },
@@ -39,6 +44,10 @@ export const DIAGNOSIS_CEPAT = [
   },
   {
     teks: "Infeksi saluran kemih",
+    icd: {
+      kode: "N39.0",
+      display: "Urinary tract infection, site not specified (Infeksi saluran kemih)",
+    },
     obat: "Antibiotik (kotrimoksazol/siprofloksasin) sesuai resep dokter",
     lama: "3–7 hari",
   },
@@ -59,6 +68,10 @@ export const DIAGNOSIS_CEPAT = [
   },
   {
     teks: "Kehamilan — pemeriksaan ANC",
+    icd: {
+      kode: "Z34.9",
+      display: "Supervision of normal pregnancy, unspecified (Pengawasan kehamilan normal)",
+    },
     obat: "Tablet tambah darah (SF 60 mg) + asam folat, diminum tiap malam",
     lama: "sejak awal kehamilan (rutin)",
   },
