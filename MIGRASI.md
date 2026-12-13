@@ -114,7 +114,7 @@ Pakai `sudo`: folder `/opt/lis` dan `.env` milik root. Jangan `chown -R` folder 
 `update.sh` menolak berjalan bila ada file kode yang diubah di server. Bila ada commit baru, database di-dump
 dulu ke `backup/db-pradeploy-<tanggal>-<commit lama>.dump` sebelum versi baru dibangun.
 
-**Deploy otomatis** (`.github/workflows/deploy.yml`): setiap push/merge ke `main` (kecuali yang hanya mengubah
+**Deploy otomatis** (`.github/workflows/deploy.yml`): setiap push/merge ke `master` (kecuali yang hanya mengubah
 `*.md`), GitHub mengecek build lalu SSH ke VPS dan menjalankan `deploy/update.sh`. Hasil dan log-nya ada di tab
 **Actions**. Deploy ulang manual: Actions -> Deploy -> Run workflow. Persiapan sekali:
 
@@ -126,7 +126,7 @@ dulu ke `backup/db-pradeploy-<tanggal>-<commit lama>.dump` sebelum versi baru di
    dilewati dengan peringatan (tidak gagal).
 3. Uji: Actions -> Deploy -> Run workflow.
 
-Karena setiap merge ke `main` langsung tayang, merge di luar jam layanan bila perubahannya besar. Bila deploy
+Karena setiap merge ke `master` langsung tayang, merge di luar jam layanan bila perubahannya besar. Bila deploy
 gagal di `/healthz`, log Actions menampilkan perintah kembali ke versi sebelumnya.
 
 ## 5a. Bridge alat (lis-bridge-patklin)

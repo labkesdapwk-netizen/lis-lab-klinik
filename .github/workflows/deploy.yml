@@ -1,4 +1,4 @@
-# Deploy otomatis ke VPS setiap ada push ke main (termasuk merge PR).
+# Deploy otomatis ke VPS setiap ada push ke master (termasuk merge PR).
 # Alur: build dicek dulu di GitHub -> bila lolos, SSH ke VPS -> deploy/update.sh
 # (git pull, dump DB, docker compose up -d --build, cek /healthz).
 # Persiapan sekali di VPS: lihat deploy/pasang-deploy-otomatis.sh dan MIGRASI.md bagian "Deploy otomatis".
@@ -6,7 +6,7 @@ name: Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [master]
     paths-ignore:
       - "**.md"
   workflow_dispatch: # tombol "Run workflow" untuk deploy ulang manual
