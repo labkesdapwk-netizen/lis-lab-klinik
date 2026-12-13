@@ -125,6 +125,14 @@
       "type": "string",
       "title": "Kasir (email)"
     },
+    "kasir_nama": {
+      "type": "string",
+      "title": "Nama kasir yang bertugas"
+    },
+    "instansi_no_pks": {
+      "type": "string",
+      "title": "No. PKS instansi saat transaksi"
+    },
     "waktu_bayar": {
       "type": "string",
       "format": "date-time",

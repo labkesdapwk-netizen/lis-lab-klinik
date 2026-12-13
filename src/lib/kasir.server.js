@@ -103,11 +103,13 @@ async function rincianOrder(svc, items) {
           nama: `Paket ${pk.nama}`,
           tarif: angka(pk.tarif),
           item_ids: [],
+          isi: [],
         };
         perPaket.set(pk.kode, baris);
         rincian.push(baris);
       }
       perPaket.get(pk.kode).item_ids.push(it.id);
+      if (it.test_nama) perPaket.get(pk.kode).isi.push(it.test_nama);
       continue;
     }
     rincian.push({
@@ -243,6 +245,7 @@ export async function simpanPembayaran(base44, data) {
   let referensi = String(data.no_referensi || "").trim();
   let alasanNama = "";
   let instansiNama = "";
+  let instansiPks = "";
 
   if (!barisPasien.length) {
     // Semua tes ditanggung FKTP: tidak ada pembayaran pasien.
@@ -257,6 +260,9 @@ export async function simpanPembayaran(base44, data) {
       referensi = "";
     } else {
       if (!referensi) throw new Error("Nomor referensi wajib diisi untuk pembayaran non-tunai.");
+      if (metode === "transfer" && !String(data.bukti_bayar || "").trim()) {
+        throw new Error("Bukti transfer wajib diunggah.");
+      }
       diterima = total;
       kembalian = 0;
     }
@@ -268,6 +274,9 @@ export async function simpanPembayaran(base44, data) {
     if (!String(data.pemberi_persetujuan || "").trim()) {
       throw new Error("Nama pemberi persetujuan pembebasan wajib diisi.");
     }
+    if (String(data.keterangan_bebas || "").trim().length < 3) {
+      throw new Error("Dasar pembebasan (mis. nomor SK / keterangan) wajib diisi.");
+    }
     alasanNama = alasan.nama;
     status = "dibebaskan";
     diterima = 0;
@@ -278,6 +287,7 @@ export async function simpanPembayaran(base44, data) {
     const instansi = await svc.entities.Instansi.get(data.instansi_id).catch(() => null);
     if (!instansi) throw new Error("Pilih instansi penanggung jawab.");
     instansiNama = instansi.nama;
+    instansiPks = String(instansi.no_pks || "").trim();
     status = "ditagihkan";
     diterima = 0;
     kembalian = 0;
@@ -294,6 +304,7 @@ export async function simpanPembayaran(base44, data) {
     patient_id: order.patient_id,
     nama_pasien: order.nama_pasien,
     kasir_email: me.email,
+    kasir_nama: String(me.full_name || "").trim() || me.email,
     waktu_bayar: waktu,
     bukti_bayar: "",
     bukti_bayar_nama: "",
@@ -361,6 +372,7 @@ export async function simpanPembayaran(base44, data) {
           data.jenis_bayar === "dibebaskan" ? String(data.pemberi_persetujuan || "").trim() : "",
         instansi_id: data.jenis_bayar === "tagihan_instansi" ? data.instansi_id : "",
         instansi_nama: instansiNama,
+        instansi_no_pks: instansiPks,
       },
     });
     hasil.push({ id, no_kwitansi, status, total });
@@ -610,6 +622,7 @@ export async function simpanInstansi(base44, data) {
       nama: String(data.nama).trim(),
       alamat: String(data.alamat || "").trim(),
       kontak: String(data.kontak || "").trim(),
+      no_pks: String(data.no_pks || "").trim(),
       jenis: data.jenis === "fktp_mitra" ? "fktp_mitra" : "umum",
       kode_faskes: data.jenis === "fktp_mitra" ? String(data.kode_faskes || "").trim() : "",
       tes_dicover:

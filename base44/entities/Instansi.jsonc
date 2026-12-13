@@ -23,6 +23,10 @@
       ],
       "default": "umum"
     },
+    "no_pks": {
+      "type": "string",
+      "title": "Nomor PKS / perjanjian kerja sama"
+    },
     "kode_faskes": {
       "type": "string",
       "title": "Kode faskes BPJS (kdProvider PCare) — untuk FKTP mitra"

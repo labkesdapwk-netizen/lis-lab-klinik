@@ -26,8 +26,12 @@ export function Kwitansi({ setting, payment, logoUrl, ukuran = "a5" }) {
       <div className={cn("flex items-start gap-3 border-b border-black pb-2", a5 ? "" : "gap-2")}>
         {logoUrl ? <img src={logoUrl} alt="Logo" className="h-10 w-10 object-contain" /> : null}
         <div className="min-w-0 flex-1 text-center">
-          <p className="font-bold uppercase leading-tight">{setting?.kop_1 || "PEMERINTAH KABUPATEN PURWAKARTA"}</p>
-          <p className="font-semibold uppercase leading-tight">{setting?.kop_2 || "UPTD LABORATORIUM KESEHATAN"}</p>
+          <p className="font-bold uppercase leading-tight">
+            {setting?.kop_1 || "PEMERINTAH KABUPATEN PURWAKARTA"}
+          </p>
+          <p className="font-semibold uppercase leading-tight">
+            {setting?.kop_2 || "UPTD LABORATORIUM KESEHATAN"}
+          </p>
           <p className="leading-tight">{setting?.kop_3 || ""}</p>
           <p className="text-[9px] leading-tight">{setting?.alamat || ""}</p>
           <p className="text-[9px] leading-tight">{setting?.telepon || ""}</p>
@@ -60,7 +64,10 @@ export function Kwitansi({ setting, payment, logoUrl, ukuran = "a5" }) {
         </thead>
         <tbody>
           {rincian.map((r, i) => (
-            <tr key={`${r.kode}-${i}`} className="border-b border-dotted border-slate-400 align-top">
+            <tr
+              key={`${r.kode}-${i}`}
+              className="border-b border-dotted border-slate-400 align-top"
+            >
               <td className="py-0.5 pr-1">{r.nama}</td>
               <td className="tnum py-0.5 text-right">{rupiah(r.tarif)}</td>
             </tr>
@@ -97,15 +104,21 @@ export function Kwitansi({ setting, payment, logoUrl, ukuran = "a5" }) {
         {payment.jenis_bayar === "dibebaskan" ? (
           <p>
             Alasan: {payment.alasan_pembebasan_nama || "—"}
+            {payment.keterangan_bebas ? ` · ${payment.keterangan_bebas}` : ""}
             {payment.pemberi_persetujuan ? ` (disetujui ${payment.pemberi_persetujuan})` : ""}
           </p>
         ) : null}
-        {payment.jenis_bayar === "tagihan_instansi" ? <p>Ditagihkan ke {payment.instansi_nama}</p> : null}
+        {payment.jenis_bayar === "tagihan_instansi" ? (
+          <p>
+            Ditagihkan ke {payment.instansi_nama}
+            {payment.instansi_no_pks ? ` · PKS ${payment.instansi_no_pks}` : ""}
+          </p>
+        ) : null}
       </div>
 
       <div className="mt-3 flex items-end justify-between gap-4">
         <div className="text-[9px] leading-snug">
-          <p>Kasir: {payment.kasir_email || "—"}</p>
+          <p>Kasir: {payment.kasir_nama || payment.kasir_email || "—"}</p>
           {batal ? (
             <p className="text-red-700">
               Dibatalkan: {payment.batal_alasan || "—"}
@@ -117,7 +130,9 @@ export function Kwitansi({ setting, payment, logoUrl, ukuran = "a5" }) {
           <p>Purwakarta, {formatTanggal(payment.waktu_bayar)}</p>
           <p>Kasir</p>
           <div className="h-10" />
-          <p className="border-t border-black px-2 pt-0.5">{payment.kasir_email || "…"}</p>
+          <p className="border-t border-black px-2 pt-0.5">
+            {payment.kasir_nama || payment.kasir_email || "…"}
+          </p>
         </div>
       </div>
     </div>

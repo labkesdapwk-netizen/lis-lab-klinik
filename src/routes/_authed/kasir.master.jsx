@@ -26,6 +26,7 @@ const INSTANSI_KOSONG = {
   nama: "",
   alamat: "",
   kontak: "",
+  no_pks: "",
   jenis: "umum",
   kode_faskes: "",
   tes_dicover: [],
@@ -97,6 +98,7 @@ function MasterKasirPage() {
           nama: formInstansi.nama,
           alamat: formInstansi.alamat,
           kontak: formInstansi.kontak,
+          no_pks: formInstansi.no_pks,
           jenis: formInstansi.jenis,
           kode_faskes: formInstansi.kode_faskes,
           tes_dicover: formInstansi.tes_dicover,
@@ -232,6 +234,13 @@ function MasterKasirPage() {
                 onChange={(e) => setFormInstansi({ ...formInstansi, kontak: e.target.value })}
               />
             </Field>
+            <Field label="No. PKS / perjanjian kerja sama" hint="Tampil di kasir & dokumen tagihan">
+              <Input
+                value={formInstansi.no_pks}
+                onChange={(e) => setFormInstansi({ ...formInstansi, no_pks: e.target.value })}
+                placeholder="mis. 445/012/PKS/2026"
+              />
+            </Field>
             <Field label="Jenis">
               <Select
                 value={formInstansi.jenis}
@@ -307,6 +316,7 @@ function MasterKasirPage() {
                       nama: i.nama || "",
                       alamat: i.alamat || "",
                       kontak: i.kontak || "",
+                      no_pks: i.no_pks || "",
                       jenis: i.jenis === "fktp_mitra" ? "fktp_mitra" : "umum",
                       kode_faskes: i.kode_faskes || "",
                       tes_dicover: Array.isArray(i.tes_dicover) ? i.tes_dicover : [],

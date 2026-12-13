@@ -76,3 +76,25 @@ export function terbilang(nilai) {
   if (n === 0) return "nol rupiah";
   return `${ucap(n).trim()} rupiah`;
 }
+/**
+ * Nominal cepat uang tunai: uang pas + pembulatan ke atas (50 rb, 100 rb, lalu pecahan besar).
+ * Contoh total 220.000 → [220.000, 250.000, 300.000, 500.000].
+ */
+export function nominalCepat(total) {
+  const t = Math.max(0, Math.round(Number(total) || 0));
+  if (!t) return [];
+  const naik = (n, kelipatan) => Math.ceil(n / kelipatan) * kelipatan;
+  const kandidat = [
+    naik(t, 10000),
+    naik(t, 50000),
+    naik(t, 100000),
+    naik(t, 500000),
+    naik(t, 1000000),
+  ];
+  const hasil = [t];
+  for (const n of kandidat) {
+    if (n > t && !hasil.includes(n)) hasil.push(n);
+    if (hasil.length >= 4) break;
+  }
+  return hasil;
+}
