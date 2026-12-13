@@ -1506,6 +1506,7 @@ export const simpanInstansiFn = createServerFn({ method: "POST" })
       nama: z.string().min(1).max(200),
       alamat: z.string().max(500).optional(),
       kontak: z.string().max(160).optional(),
+      no_pks: z.string().max(120).optional(),
       jenis: z.enum(["umum", "fktp_mitra"]).optional(),
       kode_faskes: z.string().max(40).optional(),
       tes_dicover: z.array(z.string().max(40)).max(200).optional(),
