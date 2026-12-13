@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { CheckCircle2, Loader2, ScanLine, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Loader2, ScanLine, XCircle } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -11,6 +11,7 @@ import { TerimaDialog } from "@/components/specimen/TerimaDialog";
 import { TolakDialog } from "@/components/specimen/TolakDialog";
 import { RekapSpesimen } from "@/components/specimen/RekapSpesimen";
 import { DaftarBuang } from "@/components/specimen/DaftarBuang";
+import { DaftarPenerimaan } from "@/components/specimen/DaftarPenerimaan";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/common/Field";
 import { useAuth } from "@/lib/AuthContext";
@@ -34,6 +35,7 @@ function PenerimaanPage() {
   const [hasil, setHasil] = useState(null);
   const [dialogTerima, setDialogTerima] = useState(null);
   const [dialogTolak, setDialogTolak] = useState(null);
+  const [segarkan, setSegarkan] = useState(0);
 
   async function cariKode(e) {
     e.preventDefault();
@@ -56,9 +58,43 @@ function PenerimaanPage() {
   }
 
   async function muatUlang() {
+    setSegarkan((n) => n + 1);
     if (!hasil) return;
     const res = await cariOrderDariKode(hasil.order.no_lab);
-    if (res) setHasil(res);
+    if (!res) return;
+    // Semua spesimen order ini sudah diproses → kembali ke daftar untuk pasien berikutnya.
+    if (!res.specimens.some((s) => s.status === "sudah_diambil") && hasil.specimens.some((s) => s.status === "sudah_diambil")) {
+      toast.success(`Semua spesimen ${res.order.nama_pasien || res.order.no_lab} sudah diproses`);
+      kembali();
+      return;
+    }
+    setHasil(res);
+  }
+
+  async function pilihDariDaftar(order) {
+    setCari(true);
+    setPesan("");
+    try {
+      const res = await cariOrderDariKode(order.no_lab);
+      if (!res) {
+        toast.error("Order tidak ditemukan — segarkan daftar");
+        return;
+      }
+      setHasil(res);
+      setKode(order.no_lab || "");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      toast.error(err?.message || "Gagal membuka order");
+    } finally {
+      setCari(false);
+    }
+  }
+
+  function kembali() {
+    setHasil(null);
+    setKode("");
+    setPesan("");
+    setSegarkan((n) => n + 1);
   }
 
   const bisaDiproses = hasil
@@ -69,7 +105,7 @@ function PenerimaanPage() {
     <div>
       <PageHeader
         title="Penerimaan Spesimen"
-        description="Pindai barcode spesimen, periksa identitas dan kondisi, lalu terima atau tolak"
+        description="Pindai barcode atau pilih dari daftar, periksa identitas dan kondisi, lalu terima atau tolak"
       />
 
       <form
@@ -97,8 +133,18 @@ function PenerimaanPage() {
         </p>
       ) : null}
 
+      {!hasil ? (
+        <div className="mb-3">
+          <DaftarPenerimaan onPilih={pilihDariDaftar} segarkanKunci={segarkan} />
+        </div>
+      ) : null}
+
       {hasil ? (
         <div className="mb-3 space-y-3">
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={kembali}>
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Kembali ke daftar spesimen
+          </Button>
           <IdentitasPasien order={hasil.order} patient={hasil.patient} />
           <RingkasOrder order={hasil.order} />
 
@@ -184,7 +230,7 @@ function PenerimaanPage() {
       ) : null}
 
       <div className="space-y-3">
-        <RekapSpesimen />
+        <RekapSpesimen segarkanKunci={segarkan} />
         <DaftarBuang onChanged={muatUlang} />
       </div>
 

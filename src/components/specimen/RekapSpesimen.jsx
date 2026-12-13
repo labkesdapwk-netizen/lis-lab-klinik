@@ -24,7 +24,8 @@ function Stat({ label, nilai, hint, tone }) {
 }
 
 /** Rekap harian penerimaan & penolakan spesimen (indikator mutu). */
-export function RekapSpesimen() {
+/** `segarkanKunci` berubah = muat ulang (mis. setelah spesimen diterima/ditolak), tanggal pilihan tetap. */
+export function RekapSpesimen({ segarkanKunci } = {}) {
   const [tgl, setTgl] = useState(() => hariIniJakarta());
   const [terima, setTerima] = useState([]);
   const [tolak, setTolak] = useState([]);
@@ -48,7 +49,7 @@ export function RekapSpesimen() {
 
   useEffect(() => {
     muat();
-  }, [muat]);
+  }, [muat, segarkanKunci]);
 
   const perAlasan = useMemo(() => {
     const map = new Map();
