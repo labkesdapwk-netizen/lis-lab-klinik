@@ -179,6 +179,29 @@ pendaftaran. Nomor dimulai lagi dari A-001 setiap hari. Antrean tidak menyimpan 
 Mencabut perangkat: ganti `ANTREAN_KUNCI_PERANGKAT` lalu `docker compose up -d`; perangkat lama ditolak
 dan harus dibuka ulang dengan kunci baru.
 
+## 5c. Impor nilai rujukan dari CSV
+
+`scripts/nilai-rujukan-pds-patklin.csv` berisi nilai rujukan dewasa & anak dari tabel PDS Patklin Cabang Jakarta
+(disalin dari PDF, pita umur dalam hari; baris bertanda PERIKSA berisi tafsiran, lihat kolom `catatan`).
+Skrip `scripts/impor-nilai-rujukan.mjs` mencocokkan tiap parameter ke Master Pemeriksaan (nama/kode, bagian,
+satuan) lalu menulis `ReferenceRange` + Audit Log. Selalu uji coba dulu:
+
+```bash
+cd /opt/lis && sudo docker compose exec app npm run impor-rujukan
+```
+
+Uji coba tidak menulis apa pun; ia menampilkan yang akan diimpor dan yang dilewati beserta alasannya (tidak ada
+di master, kandidat lebih dari satu, satuan berbeda, sudah punya rujukan, atau ada umur yang jadi tanpa rujukan).
+Setelah sesuai:
+
+```bash
+sudo docker compose exec app npm run impor-rujukan -- --simpan --oleh email-admin-atau-mutu --dasar "Nomor SK"
+```
+
+Opsi: `--ganti` (rujukan lama diganti bila set baru mencakup semua umur, atau dipertahankan untuk umur di luar
+pita baru), `--kode "Nama di CSV=KODE"` (paksa pencocokan), `--lewati "Nama di CSV"`, `--abaikan-satuan`,
+`--file path.csv`. Aman dijalankan ulang: pemeriksaan yang sudah punya rujukan dilewati tanpa `--ganti`.
+
 ## 6. Mengembangkan fitur selanjutnya
 
 Kode tetap bisa dikembangkan dengan Claude Code / editor biasa. Karena tidak lagi di Base44, builder AI Base44
