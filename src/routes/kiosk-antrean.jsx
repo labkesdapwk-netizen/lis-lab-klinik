@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 
 import { Ticket } from "lucide-react";
 import { PrintArea } from "@/components/common/PrintArea";
 import { LottieAnim } from "@/components/common/LottieAnim";
+import { Latar3D } from "@/components/kiosk/Latar3D";
 import { ambilNomorAntreanFn } from "@/lib/server-fns";
 import { kunciPerangkat } from "@/lib/antrean";
 import { formatTanggal, formatJam } from "@/lib/format";
@@ -15,6 +16,7 @@ import animCentang from "@/assets/lottie/centang.json";
 // dengan alamat /kiosk-antrean?kunci=<ANTREAN_KUNCI_PERANGKAT>. Lebar kertas thermal: ?kertas=58 atau 80.
 // Tampilan: diam → (sentuh) mencetak → hasil → kembali otomatis. Animasi ringan (CSS, framer-motion,
 // Lottie lokal di src/assets/lottie); semua gerakan berulang mati bila prefers-reduced-motion.
+// Latar 3D (CSS) bisa dimatikan untuk PC tanpa akselerasi grafis: buka sekali dengan ?latar3d=0 (nyalakan: ?latar3d=1).
 export const Route = createFileRoute("/kiosk-antrean")({
   ssr: false,
   component: KioskAntrean,
@@ -31,6 +33,14 @@ function lebarKertas() {
   const k = url.searchParams.get("kertas");
   if (k === "58" || k === "80") window.localStorage.setItem(KERTAS_STORAGE, k);
   return window.localStorage.getItem(KERTAS_STORAGE) === "58" ? 58 : 80;
+}
+
+const LATAR3D_STORAGE = "lis-antrean-latar3d";
+
+function pakaiLatar3D() {
+  const v = new URL(window.location.href).searchParams.get("latar3d");
+  if (v === "0" || v === "1") window.localStorage.setItem(LATAR3D_STORAGE, v);
+  return window.localStorage.getItem(LATAR3D_STORAGE) !== "0";
 }
 
 const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -229,6 +239,7 @@ function LayarHasil({ tiket, reduce, onSelesai }) {
 }
 
 function Layar({ kop, children }) {
+  const [latar3d] = useState(() => pakaiLatar3D());
   return (
     <main className="relative flex min-h-screen select-none flex-col overflow-hidden bg-gradient-to-br from-teal-800 to-teal-950 text-white print:hidden">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -236,6 +247,7 @@ function Layar({ kop, children }) {
         <div className="kiosk-gumpal kiosk-gumpal-b absolute -bottom-[15vh] -right-[5vw] h-[65vh] w-[65vh] rounded-full bg-teal-300/15 blur-[100px]" />
         <div className="kiosk-gumpal kiosk-gumpal-c absolute bottom-[5vh] left-[20vw] h-[40vh] w-[40vh] rounded-full bg-emerald-400/10 blur-[80px]" />
       </div>
+      {latar3d ? <Latar3D /> : null}
       <header className="relative px-10 py-6 text-center">
         <p className="text-base font-semibold uppercase tracking-[0.2em] text-white/80">
           {kop?.kop_1 || "Pemerintah Kabupaten Purwakarta"}

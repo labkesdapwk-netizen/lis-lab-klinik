@@ -98,3 +98,58 @@
   .kiosk-cincin { animation: none; opacity: 0; }
   .kiosk-melayang, .kiosk-gumpal-a, .kiosk-gumpal-b, .kiosk-gumpal-c, .kiosk-hitung-mundur { animation: none; }
 }
+
+/* ── Kiosk: latar 3D CSS (src/components/kiosk/Latar3D.jsx) — hanya transform & opacity ── */
+.kiosk-3d { perspective: 900px; }
+.kiosk-3d-lantai {
+  position: absolute; left: -40%; right: -40%; bottom: -6vh; height: 62vh;
+  transform-origin: 50% 100%; transform: rotateX(74deg);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 85%);
+  mask-image: linear-gradient(to top, #000 10%, transparent 85%);
+}
+.kiosk-3d-grid {
+  position: absolute; left: 0; right: 0; top: -90px; bottom: 0;
+  background-image:
+    linear-gradient(rgba(94, 234, 212, 0.28) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(94, 234, 212, 0.28) 2px, transparent 2px);
+  background-size: 90px 90px;
+  animation: kiosk-3d-maju 5s linear infinite;
+  will-change: transform;
+}
+@keyframes kiosk-3d-maju { from { transform: translateY(0); } to { transform: translateY(90px); } }
+
+.kiosk-3d-benda {
+  position: absolute; perspective: 600px; transform-style: preserve-3d;
+  animation-name: kiosk-3d-ayun; animation-timing-function: ease-in-out; animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes kiosk-3d-ayun {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(var(--skala)) rotateY(-25deg) rotateZ(var(--rz)); }
+  50% { transform: translate3d(0, -26px, 70px) scale(var(--skala)) rotateY(25deg) rotateX(12deg) rotateZ(calc(var(--rz) + 8deg)); }
+}
+
+.kiosk-3d-molekul {
+  position: relative; width: 0; height: 0; margin: 90px; transform-style: preserve-3d;
+  animation: kiosk-3d-putar var(--durasi, 40s) linear infinite;
+}
+@keyframes kiosk-3d-putar { from { transform: rotateX(18deg) rotateY(0deg); } to { transform: rotateX(18deg) rotateY(360deg); } }
+.kiosk-3d-titik { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
+.kiosk-3d-hadap { position: absolute; transform-style: preserve-3d; animation: kiosk-3d-hadap var(--durasi, 40s) linear infinite; }
+@keyframes kiosk-3d-hadap { from { transform: rotateY(0deg) rotateX(-18deg); } to { transform: rotateY(-360deg) rotateX(-18deg); } }
+.kiosk-3d-bola {
+  position: absolute; display: block; border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #f0fdfa 0%, #5eead4 30%, #0d9488 70%, #115e59 100%);
+  box-shadow: 0 0 18px rgba(94, 234, 212, 0.35);
+}
+.kiosk-3d-ikatan {
+  position: absolute; left: 0; top: -3px; height: 6px; transform-origin: 0 50%;
+  background: rgba(204, 251, 241, 0.55); border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kiosk-3d-grid, .kiosk-3d-benda, .kiosk-3d-molekul, .kiosk-3d-hadap { animation: none; }
+  .kiosk-3d-benda { transform: scale(var(--skala)) rotateZ(var(--rz)); }
+  .kiosk-3d-molekul { transform: rotateX(18deg) rotateY(30deg); }
+  .kiosk-3d-hadap { transform: rotateY(-30deg) rotateX(-18deg); }
+}
