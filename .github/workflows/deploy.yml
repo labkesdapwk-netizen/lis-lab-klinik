@@ -1,0 +1,73 @@
+# Deploy otomatis ke VPS setiap ada push ke main (termasuk merge PR).
+# Alur: build dicek dulu di GitHub -> bila lolos, SSH ke VPS -> deploy/update.sh
+# (git pull, dump DB, docker compose up -d --build, cek /healthz).
+# Persiapan sekali di VPS: lihat deploy/pasang-deploy-otomatis.sh dan MIGRASI.md bagian "Deploy otomatis".
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch: # tombol "Run workflow" untuk deploy ulang manual
+
+# Satu deploy dalam satu waktu; push berikutnya menunggu, tidak membatalkan yang sedang jalan.
+concurrency:
+  group: deploy-produksi
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Cek build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+
+  deploy:
+    name: Deploy ke VPS
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: produksi
+    steps:
+      - name: Cek konfigurasi
+        id: cek
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$HOST" ] || [ -z "$KEY" ] || [ -z "$KNOWN" ]; then
+            echo "::warning::Deploy dilewati: secrets DEPLOY_HOST / DEPLOY_SSH_KEY / DEPLOY_KNOWN_HOSTS belum diisi (environment 'produksi')."
+            echo "siap=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "siap=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Jalankan deploy/update.sh di VPS
+        if: steps.cek.outputs.siap == '1'
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          PORT: ${{ secrets.DEPLOY_PORT }}
+          USER_SSH: ${{ secrets.DEPLOY_USER }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          # Kunci di VPS dibatasi (forced command): apa pun perintahnya, yang jalan hanya deploy/update.sh.
+          ssh -i ~/.ssh/id_deploy -p "${PORT:-22}" \
+            -o StrictHostKeyChecking=yes -o BatchMode=yes \
+            -o ServerAliveInterval=30 -o ConnectTimeout=20 \
+            "${USER_SSH:-deploy}@$HOST" update

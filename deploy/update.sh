@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Memperbarui aplikasi ke versi terbaru di GitHub, lalu build ulang dan cek kesehatan.
-# Pemakaian (di VPS):  cd /opt/lis && deploy/update.sh
+# Pemakaian (di VPS):  cd /opt/lis && sudo deploy/update.sh   (juga dipanggil otomatis oleh GitHub Actions)
 # .env, data/ dan backup/ tidak disentuh (tidak dilacak git).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -24,6 +24,11 @@ if [ "$SEBELUM" = "$SESUDAH" ]; then
 else
   echo "   $SEBELUM -> $SESUDAH:"
   git log --oneline "$SEBELUM..$SESUDAH" | sed 's/^/     /'
+  echo "== Dump database sebelum versi baru dijalankan"
+  mkdir -p backup
+  DUMP="backup/db-pradeploy-$(date +%Y%m%d-%H%M)-$SEBELUM.dump"
+  ( umask 077; docker compose exec -T db pg_dump -U lis -d lis --format=custom > "$DUMP" )
+  echo "   $DUMP (dihapus otomatis setelah 14 hari oleh backup.sh)"
 fi
 
 echo "== Build & jalankan ulang (bisa beberapa menit)"

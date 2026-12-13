@@ -104,11 +104,30 @@ bukan backup.
 privat. Setelah perubahan di-push ke GitHub, di VPS jalankan:
 
 ```bash
-cd /opt/lis && deploy/update.sh   # git pull + docker compose up -d --build + cek /healthz
+cd /opt/lis && sudo deploy/update.sh   # git pull + dump DB + docker compose up -d --build + cek /healthz
 ```
 
+Pakai `sudo`: folder `/opt/lis` dan `.env` milik root. Jangan `chown -R` folder ini ke user biasa
+(`data/postgres` harus tetap milik user postgres di container).
+
 `.env`, `data/` dan `backup/` tidak dilacak git, jadi tidak tersentuh. Jangan mengedit kode langsung di VPS;
-`update.sh` menolak berjalan bila ada file kode yang diubah di server.
+`update.sh` menolak berjalan bila ada file kode yang diubah di server. Bila ada commit baru, database di-dump
+dulu ke `backup/db-pradeploy-<tanggal>-<commit lama>.dump` sebelum versi baru dibangun.
+
+**Deploy otomatis** (`.github/workflows/deploy.yml`): setiap push/merge ke `main` (kecuali yang hanya mengubah
+`*.md`), GitHub mengecek build lalu SSH ke VPS dan menjalankan `deploy/update.sh`. Hasil dan log-nya ada di tab
+**Actions**. Deploy ulang manual: Actions -> Deploy -> Run workflow. Persiapan sekali:
+
+1. Di VPS: `cd /opt/lis && sudo bash deploy/pasang-deploy-otomatis.sh` (opsional: `<HOST> <PORT_SSH>`, default
+   DOMAIN di `.env` dan 22). Skrip membuat user `deploy` yang hanya bisa menjalankan `update.sh` (sudo terbatas +
+   kunci SSH terkunci ke perintah itu), lalu mencetak nilai secrets.
+2. Di GitHub: Settings -> Environments -> New environment `produksi` -> isi secrets `DEPLOY_HOST`, `DEPLOY_PORT`,
+   `DEPLOY_USER`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_SSH_KEY` sesuai cetakan skrip. Selama secrets belum diisi, deploy
+   dilewati dengan peringatan (tidak gagal).
+3. Uji: Actions -> Deploy -> Run workflow.
+
+Karena setiap merge ke `main` langsung tayang, merge di luar jam layanan bila perubahannya besar. Bila deploy
+gagal di `/healthz`, log Actions menampilkan perintah kembali ke versi sebelumnya.
 
 ## 5a. Bridge alat (lis-bridge-patklin)
 
