@@ -147,6 +147,17 @@ function KasirDetailPage() {
   const kembalianSelesai =
     Number((pembayaran || []).find((p) => p.id === selesai?.id)?.kembalian) || 0;
   const bisaBayar = transaksi && jumlahItemBaru > 0 && order.status !== "batal";
+  // Setelah lunas: tampilkan rincian dari pembayaran aktif (bukan tabel "belum ditagihkan" kosong).
+  const pembayaranAktif = (pembayaran || []).filter((p) => p.status !== "dibatalkan");
+  const sudahDitagih = jumlahItemBaru === 0 && pembayaranAktif.length > 0;
+  const rincianTagihan = sudahDitagih
+    ? pembayaranAktif.flatMap((p) =>
+        (Array.isArray(p.rincian) ? p.rincian : []).map((r) => ({ ...r, kwitansi: p.no_kwitansi }))
+      )
+    : [];
+  const totalTagihan = rincianTagihan.reduce((n, r) => n + (Number(r.tarif) || 0), 0);
+  // Status tagihan dibaca dari kwitansi aktif (sumber kebenaran pembayaran).
+  const metaTagihan = metaBayar(pembayaranAktif[0]?.status || order.status_bayar);
 
   return (
     <div className="space-y-4">
@@ -165,10 +176,16 @@ function KasirDetailPage() {
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
+        <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+          Tahap alur:
+          <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
+        </span>
         {/* "Belum bayar" sama artinya dengan status order "Menunggu bayar" — cukup satu. */}
         {order.status_bayar && order.status_bayar !== "belum_bayar" ? (
-          <StatusBadge tone={bayar.tone}>{bayar.label}</StatusBadge>
+          <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+            Pembayaran:
+            <StatusBadge tone={bayar.tone}>{bayar.label}</StatusBadge>
+          </span>
         ) : null}
         {order.prioritas === "cito" ? <StatusBadge tone="red">Cito</StatusBadge> : null}
         <span className="text-[12px] text-muted-foreground">
@@ -178,12 +195,48 @@ function KasirDetailPage() {
 
       <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="rounded-lg border border-border bg-card p-4">
-          <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Rincian pemeriksaan belum ditagihkan
-          </p>
-          {jumlahItemBaru === 0 ? (
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+              {sudahDitagih ? "Rincian tagihan" : "Rincian pemeriksaan belum ditagihkan"}
+            </p>
+            {sudahDitagih ? (
+              <StatusBadge tone={metaTagihan.tone}>{metaTagihan.label}</StatusBadge>
+            ) : null}
+          </div>
+          {sudahDitagih ? (
+            <table className="w-full text-[12px]">
+              <thead className="text-left text-[11px] uppercase text-muted-foreground">
+                <tr>
+                  <th className="py-1">Pemeriksaan</th>
+                  <th className="py-1">Kwitansi</th>
+                  <th className="py-1 text-right">Tarif (Rp)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rincianTagihan.map((r, i) => (
+                  <tr key={`${r.kode}-${i}`} className="border-t border-border align-top">
+                    <td className="py-1.5 pr-2">{r.nama}</td>
+                    <td className="tnum py-1.5 pr-2 text-[11px] text-muted-foreground">
+                      {r.kwitansi}
+                    </td>
+                    <td className="tnum py-1.5 text-right">{rupiah(r.tarif)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-border font-semibold">
+                  <td className="py-1.5" colSpan={2}>
+                    Total
+                  </td>
+                  <td className="tnum py-1.5 text-right">{rupiah(totalTagihan)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          ) : jumlahItemBaru === 0 ? (
             <p className="text-[13px] text-muted-foreground">
-              Semua pemeriksaan order ini sudah masuk tagihan.
+              {order.status === "batal"
+                ? "Order dibatalkan — tidak ada tagihan."
+                : "Belum ada pemeriksaan pada order ini."}
             </p>
           ) : (
             <table className="w-full text-[12px]">
@@ -348,7 +401,9 @@ function KasirDetailPage() {
             <p className="text-[13px] text-muted-foreground">
               {order.status === "batal"
                 ? "Order dibatalkan — tidak ada tagihan."
-                : "Tidak ada pemeriksaan yang perlu dibayar."}
+                : sudahDitagih
+                  ? `Tagihan order ini sudah ${metaTagihan.label.toLowerCase()}. Cetak ulang kwitansi lewat tombol Kwitansi di Riwayat pembayaran.`
+                  : "Tidak ada pemeriksaan yang perlu dibayar."}
             </p>
           )}
         </div>
@@ -374,7 +429,15 @@ function KasirDetailPage() {
                       <p className="tnum font-semibold">{p.no_kwitansi}</p>
                       <StatusBadge tone={mb.tone}>{mb.label}</StatusBadge>
                       {p.batal_status === "diajukan" ? (
-                        <StatusBadge tone="yellow">Batal diajukan</StatusBadge>
+                        <StatusBadge tone="yellow">Menunggu persetujuan batal</StatusBadge>
+                      ) : null}
+                      {p.batal_status === "ditolak" ? (
+                        <StatusBadge tone="gray">Pengajuan batal ditolak</StatusBadge>
+                      ) : null}
+                      {Number(p.cetak_ke) > 0 ? (
+                        <span className="text-[11px] text-muted-foreground">
+                          Dicetak {p.cetak_ke}×
+                        </span>
                       ) : null}
                     </div>
                     <p className="text-[11px] text-muted-foreground">
@@ -382,7 +445,19 @@ function KasirDetailPage() {
                       {p.metode ? ` · ${labelMetode(p.metode)}` : ""} · Rp {rupiah(p.total)}
                     </p>
                     {p.batal_alasan ? (
-                      <p className="text-[11px] text-red-700">Batal: {p.batal_alasan}</p>
+                      <p className="text-[11px] text-red-700">
+                        Alasan batal: {p.batal_alasan}
+                        {p.batal_diajukan_oleh
+                          ? ` · diajukan ${p.batal_diajukan_oleh}, ${formatTanggalWaktu(
+                              p.batal_diajukan_waktu
+                            )}`
+                          : ""}
+                        {p.batal_disetujui_oleh && p.batal_status !== "diajukan"
+                          ? ` · ${p.batal_status === "ditolak" ? "ditolak" : "disetujui"} ${
+                              p.batal_disetujui_oleh
+                            }`
+                          : ""}
+                      </p>
                     ) : null}
                   </div>
                   <div className="flex gap-2">
@@ -413,7 +488,9 @@ function KasirDetailPage() {
         open={!!kwitansi}
         onOpenChange={(v) => !v && setCetakId("")}
         payment={kwitansi}
+        order={order}
         setting={setting}
+        onDicetak={muat}
       />
 
       <Dialog open={!!batal} onOpenChange={(v) => !v && setBatal(null)}>
@@ -421,12 +498,17 @@ function KasirDetailPage() {
           <DialogHeader>
             <DialogTitle>Ajukan pembatalan {batal?.no_kwitansi}</DialogTitle>
             <DialogDescription>
-              Pembatalan berlaku setelah disetujui admin atau pimpinan. Pembayaran tetap tersimpan
-              dan kwitansi ditandai BATAL.
+              Pembatalan baru berlaku setelah disetujui admin atau pimpinan (bila sampel sudah
+              diambil: hanya admin). Selama menunggu, status di riwayat tertulis “Menunggu
+              persetujuan batal”. Setelah disetujui, kwitansi ditandai BATAL.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <Field label="Alasan pembatalan" required>
+            <Field
+              label="Alasan pembatalan"
+              required
+              hint="Minimal 10 karakter, mis. salah input pemeriksaan, pasien batal periksa."
+            >
               <QuickTextTextarea
                 kunci="kasir.alasan_batal"
                 rows={3}
@@ -447,7 +529,7 @@ function KasirDetailPage() {
             <Button variant="outline" onClick={() => setBatal(null)}>
               Batal
             </Button>
-            <Button onClick={kirimBatal} disabled={busy || alasan.trim().length < 5}>
+            <Button onClick={kirimBatal} disabled={busy || alasan.trim().length < 10}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Ajukan
             </Button>
           </DialogFooter>

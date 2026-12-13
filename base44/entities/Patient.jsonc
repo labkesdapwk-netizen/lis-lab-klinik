@@ -156,6 +156,14 @@
       "type": "string",
       "title": "No. HP"
     },
+    "setuju_kirim_wa": {
+      "type": "boolean",
+      "title": "Pasien setuju hasil dikirim via WhatsApp ke No. HP"
+    },
+    "setuju_kirim_wa_waktu": {
+      "type": "string",
+      "title": "Waktu persetujuan kirim hasil via WhatsApp"
+    },
     "ihs_patient_id": {
       "type": "string",
       "title": "IHS Patient ID (SATUSEHAT)"

@@ -88,13 +88,25 @@ function RekapKasPage() {
     unduhExcel(
       `rekap-kas-${tanggal}`,
       `Rekap Kas ${tanggal}`,
-      ["Kwitansi", "No. lab", "Pasien", "Jenis", "Metode", "Total", "Status", "Kasir", "Waktu"],
+      [
+        "Kwitansi",
+        "No. lab",
+        "Pasien",
+        "Jenis",
+        "Metode",
+        "No. referensi",
+        "Total",
+        "Status",
+        "Kasir",
+        "Waktu",
+      ],
       (data.baris || []).map((r) => [
         r.no_kwitansi,
         r.no_lab,
         r.nama_pasien,
         labelJenis(r.jenis_bayar),
         labelMetode(r.metode),
+        r.no_referensi || "",
         r.total,
         r.status,
         r.kasir_email,
@@ -118,7 +130,18 @@ function RekapKasPage() {
       unduhExcel(
         `rekap-kas-bulanan-${tanggal.slice(0, 7)}`,
         `Rekap Kas Bulanan ${tanggal.slice(0, 7)}`,
-        ["Tanggal", "Kwitansi", "No. lab", "Pasien", "Jenis", "Metode", "Total", "Status", "Kasir"],
+        [
+          "Tanggal",
+          "Kwitansi",
+          "No. lab",
+          "Pasien",
+          "Jenis",
+          "Metode",
+          "No. referensi",
+          "Total",
+          "Status",
+          "Kasir",
+        ],
         rows.map((r) => [
           formatTanggalWaktu(r.waktu_bayar),
           r.no_kwitansi,
@@ -126,6 +149,7 @@ function RekapKasPage() {
           r.nama_pasien,
           labelJenis(r.jenis_bayar),
           labelMetode(r.metode),
+          r.no_referensi || "",
           r.total,
           r.status,
           r.kasir_email,
@@ -284,6 +308,16 @@ function RekapKasPage() {
                     <td className="px-3 py-2">
                       {labelJenis(r.jenis_bayar)}
                       {r.metode ? ` · ${labelMetode(r.metode)}` : ""}
+                      {["qris", "transfer"].includes(r.metode) ? (
+                        <p
+                          className={
+                            "tnum text-[11px] " +
+                            (r.no_referensi ? "text-muted-foreground" : "font-semibold text-red-700")
+                          }
+                        >
+                          Ref {r.no_referensi || "belum dicatat"}
+                        </p>
+                      ) : null}
                     </td>
                     <td className="tnum px-3 py-2 text-right">{rupiah(r.total)}</td>
                     <td className="px-3 py-2">

@@ -64,6 +64,7 @@ import {
   validasiPasien,
 } from "@/lib/pasien";
 import { formatTanggal, tautanWa } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { usiaTeks } from "@/lib/waktu";
 import { WILAYAH_DEFAULT } from "@/lib/wilayah";
 import { rapikanAlamat, rapikanJalan } from "@/lib/jalan";
@@ -84,6 +85,8 @@ const KOSONG = {
   desa_kode: "",
   desa: "",
   no_hp: "",
+  setuju_kirim_wa: false,
+  setuju_kirim_wa_waktu: "",
 };
 
 export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
@@ -324,6 +327,12 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
           ? { domisili_sama: false, ...dataAlamat(form, "domisili_", manual) }
           : domisiliKosong()),
         no_hp: form.no_hp || "",
+        // Persetujuan kirim hasil via WhatsApp (UU PDP): hanya bila No. HP diisi.
+        setuju_kirim_wa: !!form.no_hp && !!form.setuju_kirim_wa,
+        setuju_kirim_wa_waktu:
+          form.no_hp && form.setuju_kirim_wa
+            ? form.setuju_kirim_wa_waktu || new Date().toISOString()
+            : "",
       };
       const mpiCocok = mpi.nik === form.nik && mpi.hasil?.status === "ditemukan" && mpi.hasil.ihs;
       if (mpiCocok) data.ihs_patient_id = mpi.hasil.ihs;
@@ -540,20 +549,42 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                       }}
                     />
                   </Field>
-                  <Field label="Jenis kelamin" required>
-                    <select
-                      className="h-9 w-full rounded border border-input bg-white px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"
-                      value={form.jenis_kelamin}
-                      onChange={(e) => {
-                        setDariNik(false);
-                        set("jenis_kelamin", e.target.value);
-                      }}
-                    >
-                      <option value="">— Pilih —</option>
-                      <option value="L">Laki-laki</option>
-                      <option value="P">Perempuan</option>
-                    </select>
-                  </Field>
+                  <div className="block">
+                    <span className="mb-1 block text-[12px] font-semibold text-foreground">
+                      Jenis kelamin<span className="ml-0.5 text-red-600">*</span>
+                    </span>
+                    <div role="radiogroup" aria-label="Jenis kelamin" className="grid grid-cols-2 gap-1.5">
+                      {[
+                        ["L", "Laki-laki"],
+                        ["P", "Perempuan"],
+                      ].map(([v, label]) => (
+                        <button
+                          key={v}
+                          type="button"
+                          role="radio"
+                          aria-checked={form.jenis_kelamin === v}
+                          onClick={() => {
+                            setDariNik(false);
+                            set("jenis_kelamin", v);
+                          }}
+                          className={cn(
+                            "h-9 rounded border text-[13px] font-semibold transition-colors",
+                            form.jenis_kelamin === v
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-input bg-white hover:bg-muted"
+                          )}
+                        >
+                          <span className="tnum mr-1 font-bold">{v}</span>
+                          <span className="font-normal">{label}</span>
+                        </button>
+                      ))}
+                    </div>
+                    {dariNik && form.jenis_kelamin ? (
+                      <span className="mt-1 block text-[11px] text-muted-foreground">
+                        Dari NIK — cek lagi
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
 
                 {dewasa ? (
@@ -620,6 +651,40 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                       Prefiks tidak umum, cek lagi nomornya
                     </p>
                   ) : null}
+                  <label
+                    className={cn(
+                      "mt-1 flex items-start gap-2 rounded border px-2 py-1.5 text-[12px]",
+                      form.no_hp && !hpSalah
+                        ? "border-emerald-200 bg-emerald-50/60"
+                        : "border-border bg-muted/40 text-muted-foreground"
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-3.5 w-3.5 accent-[hsl(var(--primary))]"
+                      disabled={!form.no_hp || !!hpSalah}
+                      checked={!!form.setuju_kirim_wa && !!form.no_hp}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          setuju_kirim_wa: e.target.checked,
+                          setuju_kirim_wa_waktu: e.target.checked ? f.setuju_kirim_wa_waktu : "",
+                        }))
+                      }
+                    />
+                    <span>
+                      <b className="font-semibold text-foreground">
+                        Pasien setuju hasil dikirim via WhatsApp
+                      </b>{" "}
+                      ke nomor ini. Tanyakan langsung ke pasien; bila tidak setuju, hasil hanya
+                      diambil di loket.
+                      {form.setuju_kirim_wa && form.setuju_kirim_wa_waktu ? (
+                        <span className="tnum block text-[11px] text-muted-foreground">
+                          Dicatat {formatTanggal(form.setuju_kirim_wa_waktu)}
+                        </span>
+                      ) : null}
+                    </span>
+                  </label>
                 </div>
               </div>
 

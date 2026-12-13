@@ -4,9 +4,35 @@ import { auditedWrite } from "@/lib/lab.server";
 import { tanggalJakarta } from "@/lib/waktu";
 import { kodeDicover, pisahCakupan } from "@/lib/fktp-mitra";
 import { lolosSyaratKlinis } from "@/lib/order-status";
+import { referensiValid } from "@/lib/kasir";
+import { samarkanNama } from "@/lib/cetak.server";
 
 const daftar = (res) => (Array.isArray(res) ? res : res?.items || []);
 const angka = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+
+function tokenAcak() {
+  return crypto.randomUUID().replace(/-/g, "");
+}
+
+/** Data kepegawaian (nama lengkap & NIP) per email, dari master Staff. */
+async function petaStaff(svc, emails) {
+  const uniq = [...new Set((emails || []).filter(Boolean))];
+  if (!uniq.length) return {};
+  const rows = daftar(
+    await svc.entities.Staff.filter(
+      { user_email: { $in: uniq }, is_deleted: { $ne: true } },
+      { limit: 200 }
+    )
+  );
+  return Object.fromEntries(rows.map((r) => [r.user_email, r]));
+}
+
+/** Nama & NIP kasir untuk dicetak — tidak pernah memakai alamat email. */
+function identitasKasir(staff, user) {
+  const dariUser = String(user?.full_name || "").trim();
+  const nama = String(staff?.nama || "").trim() || (dariUser.includes("@") ? "" : dariUser);
+  return { kasir_nama: nama, kasir_nip: String(staff?.nip || "").trim() };
+}
 
 async function perluKasir(base44) {
   const me = await base44.auth.me();
@@ -172,8 +198,27 @@ export async function muatKasir(base44, { order_id }) {
       { aktif: true, is_deleted: { $ne: true } },
       { sort: "nama", limit: 200 }
     ),
-    svc.entities.Setting.filter({ kunci: "utama" }, { limit: 1 }),
+    svc.entities.Setting.filter(
+      { kunci: "laboratorium", is_deleted: { $ne: true } },
+      { limit: 1 }
+    ),
   ]);
+
+  // Kwitansi lama bisa menyimpan email sebagai nama kasir / belum ada NIP: lengkapi dari Staff.
+  const daftarBayar = daftar(pembayaran);
+  const peta = await petaStaff(
+    svc,
+    daftarBayar.map((p) => p.kasir_email)
+  );
+  const pembayaranLengkap = daftarBayar.map((p) => {
+    const st = peta[p.kasir_email];
+    const lamaValid = String(p.kasir_nama || "").trim() && !String(p.kasir_nama).includes("@");
+    return {
+      ...p,
+      kasir_nama: lamaValid ? p.kasir_nama : String(st?.nama || "").trim(),
+      kasir_nip: p.kasir_nip || String(st?.nip || "").trim(),
+    };
+  });
 
   return {
     order,
@@ -191,7 +236,7 @@ export async function muatKasir(base44, { order_id }) {
     rincianPasien: bagian.pasien,
     totalPasien: bagian.totalPasien,
     jumlahItemBaru: belum.length,
-    pembayaran: daftar(pembayaran),
+    pembayaran: pembayaranLengkap,
     alasan: daftar(alasan),
     instansi: daftar(instansi),
     setting: daftar(setting)[0] || null,
@@ -259,7 +304,13 @@ export async function simpanPembayaran(base44, data) {
       kembalian = diterima - total;
       referensi = "";
     } else {
-      if (!referensi) throw new Error("Nomor referensi wajib diisi untuk pembayaran non-tunai.");
+      if (!referensiValid(referensi)) {
+        throw new Error(
+          metode === "qris"
+            ? "Nomor referensi (RRN) QRIS wajib diisi — 12 digit pada struk/notifikasi QRIS."
+            : "Nomor referensi transfer wajib diisi (minimal 6 huruf/angka)."
+        );
+      }
       if (metode === "transfer" && !String(data.bukti_bayar || "").trim()) {
         throw new Error("Bukti transfer wajib diunggah.");
       }
@@ -298,14 +349,16 @@ export async function simpanPembayaran(base44, data) {
   }
 
   const waktu = new Date().toISOString();
+  const pegawai = (await petaStaff(svc, [me.email]))[me.email];
   const dasar = {
     order_id: order.id,
     no_lab: order.no_lab,
     patient_id: order.patient_id,
     nama_pasien: order.nama_pasien,
     kasir_email: me.email,
-    kasir_nama: String(me.full_name || "").trim() || me.email,
+    ...identitasKasir(pegawai, me),
     waktu_bayar: waktu,
+    cetak_ke: 0,
     bukti_bayar: "",
     bukti_bayar_nama: "",
     alasan_pembebasan_id: "",
@@ -337,6 +390,7 @@ export async function simpanPembayaran(base44, data) {
         kembalian: 0,
         no_referensi: String(order.no_rujukan || "").trim(),
         no_kwitansi,
+        token_verifikasi: tokenAcak(),
         status: "ditagihkan",
         instansi_id: cakupan.instansi.id,
         instansi_nama: cakupan.instansi.nama,
@@ -362,6 +416,7 @@ export async function simpanPembayaran(base44, data) {
         bukti_bayar: data.bukti_bayar || "",
         bukti_bayar_nama: data.bukti_bayar_nama || "",
         no_kwitansi,
+        token_verifikasi: tokenAcak(),
         status,
         alasan_pembebasan_id:
           data.jenis_bayar === "dibebaskan" ? data.alasan_pembebasan_id : "",
@@ -401,6 +456,73 @@ export async function simpanPembayaran(base44, data) {
   };
 }
 
+/**
+ * Catat setiap cetak kwitansi (termasuk cetak ulang). Cetakan pertama = asli; berikutnya
+ * diberi cap "SALINAN ke-n" dan tercatat siapa yang mencetak. Token verifikasi dibuat bila
+ * kwitansi lama belum punya.
+ */
+export async function catatCetakKwitansi(base44, { payment_id, ukuran }) {
+  const me = await perluLihatKasir(base44);
+  const svc = base44.asServiceRole;
+  const p = await svc.entities.Payment.get(payment_id).catch(() => null);
+  if (!p || p.is_deleted) throw Object.assign(new Error("Pembayaran tidak ditemukan"), { status: 404 });
+
+  const pegawai = (await petaStaff(svc, [me.email]))[me.email];
+  const { kasir_nama: namaPencetak } = identitasKasir(pegawai, me);
+  const ke = angka(p.cetak_ke) + 1;
+  const token = p.token_verifikasi || tokenAcak();
+  const waktu = new Date().toISOString();
+  const riwayat = Array.isArray(p.riwayat_cetak) ? p.riwayat_cetak : [];
+
+  await auditedWrite(base44, {
+    tabel: "Payment",
+    aksi: "update",
+    id: p.id,
+    me,
+    alur_kasir: true,
+    data: {
+      cetak_ke: ke,
+      token_verifikasi: token,
+      riwayat_cetak: [
+        ...riwayat,
+        {
+          ke,
+          oleh_email: me.email,
+          oleh_nama: namaPencetak,
+          waktu,
+          ukuran: ukuran === "thermal" ? "thermal" : "a5",
+        },
+      ].slice(-100),
+    },
+  });
+  return { cetak_ke: ke, token_verifikasi: token, waktu_cetak: waktu };
+}
+
+/** Halaman publik: keaslian kwitansi berdasarkan token pada QR (tanpa login, data tersamar). */
+export async function verifikasiKwitansi(svc, kode) {
+  const p = daftar(
+    await svc.entities.Payment.filter(
+      { token_verifikasi: kode, is_deleted: { $ne: true } },
+      { limit: 1 }
+    )
+  )[0];
+  if (!p) return null;
+  return {
+    jenis: "kwitansi",
+    status: p.status === "dibatalkan" ? "batal" : "asli",
+    no_kwitansi: p.no_kwitansi,
+    no_lab: p.no_lab,
+    nama_samaran: samarkanNama(p.nama_pasien),
+    total: angka(p.total),
+    status_bayar: p.status,
+    jenis_bayar: p.jenis_bayar,
+    metode: p.metode || "",
+    waktu_bayar: p.waktu_bayar || "",
+    jumlah_cetak: angka(p.cetak_ke),
+    batal_waktu: p.batal_disetujui_waktu || "",
+  };
+}
+
 /** Kasir mengajukan pembatalan pembayaran (perlu persetujuan admin/pimpinan). */
 export async function ajukanPembatalan(base44, { payment_id, alasan, refund }) {
   const me = await perluKasir(base44);
@@ -413,9 +535,8 @@ export async function ajukanPembatalan(base44, { payment_id, alasan, refund }) {
   const sampelSudah = ["sampling", "diterima", "diperiksa", "selesai", "diserahkan"].includes(
     order?.status
   );
-  const admin = me.role === "admin" || me.lab_role === "admin";
-  if (sampelSudah && !admin) {
-    throw new Error("Sampel sudah diambil — pembatalan harus diajukan dan disetujui admin.");
+  if (String(alasan || "").trim().length < 10) {
+    throw new Error("Alasan pembatalan wajib diisi dengan jelas (minimal 10 karakter).");
   }
 
   const nilai = angka(refund);
@@ -433,6 +554,8 @@ export async function ajukanPembatalan(base44, { payment_id, alasan, refund }) {
       batal_alasan: String(alasan).trim(),
       batal_diajukan_oleh: me.email,
       batal_diajukan_waktu: new Date().toISOString(),
+      // Sampel sudah diambil → hanya admin yang boleh menyetujui (bukan pimpinan).
+      batal_perlu_admin: sampelSudah,
       refund: nilai,
     },
   });
@@ -446,6 +569,10 @@ export async function setujuiPembatalan(base44, { payment_id, setuju }) {
   const svc = base44.asServiceRole;
   const p = await svc.entities.Payment.get(payment_id);
   if (p.batal_status !== "diajukan") throw new Error("Tidak ada pengajuan pembatalan.");
+  const admin = me.role === "admin" || me.lab_role === "admin";
+  if (setuju && p.batal_perlu_admin && !admin) {
+    throw new Error("Sampel order ini sudah diambil — pembatalan hanya dapat disetujui admin.");
+  }
 
   const waktu = new Date().toISOString();
   await auditedWrite(base44, {

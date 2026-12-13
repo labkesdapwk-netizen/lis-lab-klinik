@@ -202,9 +202,39 @@
       "format": "date-time",
       "title": "Waktu persetujuan batal"
     },
+    "batal_perlu_admin": {
+      "type": "boolean",
+      "title": "Pembatalan perlu persetujuan admin (sampel sudah diambil)"
+    },
     "refund": {
       "type": "number",
       "title": "Jumlah refund"
+    },
+    "kasir_nip": {
+      "type": "string",
+      "title": "NIP kasir"
+    },
+    "token_verifikasi": {
+      "type": "string",
+      "title": "Token verifikasi publik kwitansi"
+    },
+    "cetak_ke": {
+      "type": "number",
+      "title": "Jumlah kwitansi dicetak"
+    },
+    "riwayat_cetak": {
+      "type": "array",
+      "title": "Riwayat cetak kwitansi",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ke": { "type": "number" },
+          "oleh_email": { "type": "string" },
+          "oleh_nama": { "type": "string" },
+          "waktu": { "type": "string" },
+          "ukuran": { "type": "string" }
+        }
+      }
     },
     "is_deleted": {
       "type": "boolean",

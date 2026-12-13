@@ -26,6 +26,10 @@
       "type": "string",
       "title": "Telepon / email"
     },
+    "dasar_tarif": {
+      "type": "string",
+      "title": "Dasar tarif (dicetak di kwitansi)"
+    },
     "logo": {
       "type": "string",
       "title": "Logo (file_uri)"

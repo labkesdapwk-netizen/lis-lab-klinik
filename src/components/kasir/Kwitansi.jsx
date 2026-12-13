@@ -1,12 +1,52 @@
-import { formatTanggal, rupiah } from "@/lib/format";
-import { labelJenis, labelMetode, terbilang } from "@/lib/kasir";
+import { formatTanggal, formatTanggalWaktu, rupiah } from "@/lib/format";
+import { labelJenis, labelMetode, labelSalinan, namaKasirCetak, terbilang } from "@/lib/kasir";
+import { LABEL_PENJAMIN } from "@/lib/fktp-mitra";
+import { QrVerifikasi } from "@/components/common/QrVerifikasi";
 import { cn } from "@/lib/utils";
 
-/** Kwitansi pembayaran — ukuran A5 atau struk thermal 80mm. */
-export function Kwitansi({ setting, payment, logoUrl, ukuran = "a5" }) {
+const CAP_STATUS = {
+  lunas: "LUNAS",
+  dibebaskan: "DIBEBASKAN",
+  ditagihkan: "DITAGIHKAN KE INSTANSI",
+};
+
+function urlVerifikasi(token) {
+  if (!token || typeof window === "undefined") return "";
+  return `${window.location.origin}/verifikasi/${token}`;
+}
+
+/**
+ * Kwitansi pembayaran — ukuran A5 atau struk thermal 80mm.
+ * `salinanKe`: nomor cetakan (1 = asli, ≥2 diberi cap SALINAN ke-n).
+ * `token`: token verifikasi publik untuk QR (bila belum ada, QR belum ditampilkan).
+ */
+export function Kwitansi({ setting, payment, order, logoUrl, ukuran = "a5", salinanKe, token }) {
   const a5 = ukuran === "a5";
   const batal = payment.status === "dibatalkan";
   const rincian = Array.isArray(payment.rincian) ? payment.rincian : [];
+  const tunai = payment.jenis_bayar === "bayar_langsung" && payment.metode === "tunai";
+  const nonTunai =
+    payment.jenis_bayar === "bayar_langsung" && ["qris", "transfer"].includes(payment.metode);
+  const salinan = labelSalinan(salinanKe);
+  const kasir = namaKasirCetak(payment);
+  const nip = String(payment.kasir_nip || "").trim();
+  const noRm = String(order?.no_rm || "").trim();
+  const penjamin =
+    payment.instansi_nama || (order?.penjamin ? LABEL_PENJAMIN[order.penjamin] : "") || "Umum";
+  const kota = String(setting?.kota_ttd || "").trim() || "Purwakarta";
+  const qr = urlVerifikasi(token || payment.token_verifikasi);
+  const cap = batal ? "BATAL" : CAP_STATUS[payment.status] || "";
+
+  const blokQr = qr ? (
+    <div className={cn("flex items-center gap-2", a5 ? "" : "flex-col text-center")}>
+      <QrVerifikasi teks={qr} className={a5 ? "h-[22mm] w-[22mm]" : "h-[26mm] w-[26mm]"} />
+      <p className={cn("leading-snug", a5 ? "max-w-[46mm] text-[8.5px]" : "text-[8.5px]")}>
+        Pindai untuk cek keaslian kwitansi (nomor, total, status).
+      </p>
+    </div>
+  ) : (
+    <p className="text-[8.5px] italic text-slate-500">QR verifikasi terbit saat dicetak.</p>
+  );
 
   return (
     <div
@@ -23,37 +63,81 @@ export function Kwitansi({ setting, payment, logoUrl, ukuran = "a5" }) {
         </div>
       ) : null}
 
-      <div className={cn("flex items-start gap-3 border-b border-black pb-2", a5 ? "" : "gap-2")}>
-        {logoUrl ? <img src={logoUrl} alt="Logo" className="h-10 w-10 object-contain" /> : null}
+      {salinan && !a5 ? (
+        <p className="mb-1 border-2 border-black py-0.5 text-center text-[11px] font-black tracking-widest">
+          {salinan}
+        </p>
+      ) : null}
+
+      <div
+        className={cn(
+          "flex items-start border-b border-black pb-2",
+          a5 ? "gap-3" : "flex-col items-center gap-1"
+        )}
+      >
+        {logoUrl ? (
+          <img
+            src={logoUrl}
+            alt="Logo"
+            className={cn("object-contain", a5 ? "h-14 w-14" : "h-10 w-10")}
+          />
+        ) : null}
         <div className="min-w-0 flex-1 text-center">
           <p className="font-bold uppercase leading-tight">
             {setting?.kop_1 || "PEMERINTAH KABUPATEN PURWAKARTA"}
           </p>
-          <p className="font-semibold uppercase leading-tight">
-            {setting?.kop_2 || "UPTD LABORATORIUM KESEHATAN"}
+          {setting?.kop_2 ? (
+            <p className="font-semibold uppercase leading-tight">{setting.kop_2}</p>
+          ) : null}
+          <p className="font-bold uppercase leading-tight">
+            {setting?.kop_3 || "UPTD LABORATORIUM KESEHATAN"}
           </p>
-          <p className="leading-tight">{setting?.kop_3 || ""}</p>
-          <p className="text-[9px] leading-tight">{setting?.alamat || ""}</p>
-          <p className="text-[9px] leading-tight">{setting?.telepon || ""}</p>
+          {setting?.alamat ? <p className="text-[9px] leading-tight">{setting.alamat}</p> : null}
+          {setting?.telepon ? <p className="text-[9px] leading-tight">{setting.telepon}</p> : null}
         </div>
+        {a5 && logoUrl ? <div className="h-14 w-14" aria-hidden /> : null}
       </div>
 
-      <div className="mt-2 flex items-baseline justify-between">
+      <div className={cn("mt-2", a5 ? "flex items-baseline justify-between" : "text-center")}>
         <p className={cn("font-bold uppercase tracking-wide", a5 ? "text-[13px]" : "text-[11px]")}>
           Kwitansi Pembayaran
         </p>
-        <p className="tnum font-semibold">{payment.no_kwitansi}</p>
+        <p className="tnum font-semibold">
+          {salinan && a5 ? (
+            <span className="mr-2 border-2 border-black px-1.5 py-0.5 text-[10px] font-black tracking-widest">
+              {salinan}
+            </span>
+          ) : null}
+          {payment.no_kwitansi}
+        </p>
       </div>
 
-      <div className="mt-1 space-y-0.5">
-        <p>
-          Telah terima dari: <span className="font-semibold">{payment.nama_pasien}</span>
-        </p>
-        <p className="tnum">
-          No. lab {payment.no_lab} · Tanggal {formatTanggal(payment.waktu_bayar)}
-        </p>
-        {payment.instansi_nama ? <p>Penjamin: {payment.instansi_nama}</p> : null}
-      </div>
+      <table className="mt-1 w-full">
+        <tbody className="align-top">
+          <tr>
+            <td className="w-[34%] pr-1 text-slate-700">Telah terima dari</td>
+            <td className="font-semibold">{payment.nama_pasien}</td>
+          </tr>
+          {noRm ? (
+            <tr>
+              <td className="pr-1 text-slate-700">No. RM</td>
+              <td className="tnum">{noRm}</td>
+            </tr>
+          ) : null}
+          <tr>
+            <td className="pr-1 text-slate-700">No. lab</td>
+            <td className="tnum">{payment.no_lab}</td>
+          </tr>
+          <tr>
+            <td className="pr-1 text-slate-700">Tanggal</td>
+            <td className="tnum">{formatTanggalWaktu(payment.waktu_bayar)}</td>
+          </tr>
+          <tr>
+            <td className="pr-1 text-slate-700">Penjamin</td>
+            <td>{penjamin}</td>
+          </tr>
+        </tbody>
+      </table>
 
       <table className="mt-2 w-full border-collapse">
         <thead>
@@ -74,14 +158,14 @@ export function Kwitansi({ setting, payment, logoUrl, ukuran = "a5" }) {
           ))}
         </tbody>
         <tfoot>
-          <tr className="border-t border-black font-semibold">
+          <tr className="border-t border-black font-bold">
             <td className="py-1">Total</td>
             <td className="tnum py-1 text-right">{rupiah(payment.total)}</td>
           </tr>
-          {payment.jenis_bayar === "bayar_langsung" && payment.metode === "tunai" ? (
+          {tunai ? (
             <>
               <tr>
-                <td className="py-0.5">Diterima</td>
+                <td className="py-0.5">Diterima (tunai)</td>
                 <td className="tnum py-0.5 text-right">{rupiah(payment.jumlah_diterima)}</td>
               </tr>
               <tr>
@@ -97,10 +181,19 @@ export function Kwitansi({ setting, payment, logoUrl, ukuran = "a5" }) {
 
       <div className="mt-1 space-y-0.5">
         <p>
-          Jenis: {labelJenis(payment.jenis_bayar)}
+          Pembayaran: {labelJenis(payment.jenis_bayar)}
           {payment.metode ? ` · ${labelMetode(payment.metode)}` : ""}
-          {payment.no_referensi ? ` · Ref ${payment.no_referensi}` : ""}
         </p>
+        {nonTunai ? (
+          <p className="tnum">
+            {payment.metode === "qris" ? "No. referensi (RRN)" : "No. referensi transfer"}:{" "}
+            {payment.no_referensi ? (
+              <span className="font-semibold">{payment.no_referensi}</span>
+            ) : (
+              <span className="italic">belum dicatat</span>
+            )}
+          </p>
+        ) : null}
         {payment.jenis_bayar === "dibebaskan" ? (
           <p>
             Alasan: {payment.alasan_pembebasan_nama || "—"}
@@ -114,27 +207,47 @@ export function Kwitansi({ setting, payment, logoUrl, ukuran = "a5" }) {
             {payment.instansi_no_pks ? ` · PKS ${payment.instansi_no_pks}` : ""}
           </p>
         ) : null}
+        {setting?.dasar_tarif ? (
+          <p className="text-[9px] leading-snug">{setting.dasar_tarif}</p>
+        ) : null}
+        {batal ? (
+          <p className="text-red-700">
+            Dibatalkan: {payment.batal_alasan || "—"}
+            {payment.refund ? ` · Refund Rp ${rupiah(payment.refund)}` : ""}
+          </p>
+        ) : null}
       </div>
 
-      <div className="mt-3 flex items-end justify-between gap-4">
-        <div className="text-[9px] leading-snug">
-          <p>Kasir: {payment.kasir_nama || payment.kasir_email || "—"}</p>
-          {batal ? (
-            <p className="text-red-700">
-              Dibatalkan: {payment.batal_alasan || "—"}
-              {payment.refund ? ` · Refund Rp ${rupiah(payment.refund)}` : ""}
+      {a5 ? (
+        <div className="mt-3 flex items-end justify-between gap-4">
+          {blokQr}
+          <div className="min-w-[48mm] text-center">
+            <p>
+              {kota}, {formatTanggal(payment.waktu_bayar)}
+            </p>
+            <p>Kasir</p>
+            <div className="h-12" />
+            <p className="border-t border-black px-2 pt-0.5 font-semibold">
+              {kasir || "(.................................)"}
+            </p>
+            <p className="tnum text-[10px]">NIP {nip || "—"}</p>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-2 flex flex-col items-center gap-1.5 border-t border-dashed border-black pt-2 text-center">
+          {cap ? (
+            <p className="border-2 border-black px-3 py-0.5 text-[14px] font-black tracking-[0.2em]">
+              {cap}
             </p>
           ) : null}
-        </div>
-        <div className="text-center">
-          <p>Purwakarta, {formatTanggal(payment.waktu_bayar)}</p>
-          <p>Kasir</p>
-          <div className="h-10" />
-          <p className="border-t border-black px-2 pt-0.5">
-            {payment.kasir_nama || payment.kasir_email || "…"}
+          <p className="text-[9px] leading-snug">
+            Kasir: {kasir || "—"}
+            {nip ? ` · NIP ${nip}` : ""}
           </p>
+          {blokQr}
+          <p className="text-[8.5px]">Simpan struk ini sebagai bukti pembayaran.</p>
         </div>
-      </div>
+      )}
     </div>
   );
 }

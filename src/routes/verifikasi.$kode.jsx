@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { verifikasiCetakFn } from "@/lib/server-fns";
-import { formatTanggalWaktu } from "@/lib/format";
+import { formatTanggalWaktu, rupiah } from "@/lib/format";
+import { labelJenis, labelMetode, metaBayar } from "@/lib/kasir";
 
 export const Route = createFileRoute("/verifikasi/$kode")({
   loader: ({ params }) => verifikasiCetakFn({ data: { kode: params.kode } }),
@@ -40,7 +41,9 @@ function VerifikasiPage() {
         <h1 className="mt-2 text-lg font-bold">
           {data?.jenis === "surat"
             ? "Verifikasi surat keterangan"
-            : "Verifikasi keaslian hasil"}
+            : data?.jenis === "kwitansi"
+              ? "Verifikasi kwitansi pembayaran"
+              : "Verifikasi keaslian hasil"}
         </h1>
       </div>
 
@@ -52,6 +55,8 @@ function VerifikasiPage() {
             Periksa kembali kode pada lembar hasil. Kode hanya terbit dari sistem laboratorium.
           </p>
         </div>
+      ) : data.jenis === "kwitansi" ? (
+        <VerifikasiKwitansi data={data} />
       ) : (
         <div className="rounded border border-border bg-card p-5">
           <div
@@ -107,8 +112,8 @@ function VerifikasiPage() {
           )}
 
           <p className="mt-3 text-[11px] leading-snug text-muted-foreground">
-            Halaman ini hanya menampilkan status keaslian. Nilai hasil pemeriksaan tidak
-            ditampilkan dan hanya dapat diperoleh dari petugas laboratorium.
+            Halaman ini hanya menampilkan status keaslian. Nilai hasil pemeriksaan tidak ditampilkan
+            dan hanya dapat diperoleh dari petugas laboratorium.
           </p>
         </div>
       )}
@@ -117,5 +122,56 @@ function VerifikasiPage() {
         Pemerintah Kabupaten Purwakarta · Dinas Kesehatan
       </p>
     </main>
+  );
+}
+function VerifikasiKwitansi({ data }) {
+  const asli = data.status === "asli";
+  return (
+    <div className="rounded border border-border bg-card p-5">
+      <div
+        className={
+          "flex items-center gap-2 rounded border px-3 py-2 " +
+          (asli
+            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+            : "border-red-300 bg-red-50 text-red-800")
+        }
+      >
+        {asli ? <ShieldCheck className="h-5 w-5" /> : <ShieldAlert className="h-5 w-5" />}
+        <div>
+          <p className="text-[13px] font-bold">
+            {asli ? "ASLI — terdaftar di sistem kasir" : "DIBATALKAN — kwitansi tidak berlaku"}
+          </p>
+          <p className="text-[11px]">
+            {asli
+              ? "Cocokkan nomor dan total di bawah dengan kwitansi yang Anda pegang. Bila berbeda, kwitansi telah diubah."
+              : `Pembayaran ini dibatalkan${
+                  data.batal_waktu ? ` pada ${formatTanggalWaktu(data.batal_waktu)}` : ""
+                }. Jangan diterima sebagai bukti pembayaran.`}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3">
+        <Baris label="No. kwitansi" value={<span className="tnum">{data.no_kwitansi}</span>} />
+        <Baris label="No. Laboratorium" value={<span className="tnum">{data.no_lab}</span>} />
+        <Baris label="Nama" value={data.nama_samaran} />
+        <Baris label="Tanggal bayar" value={formatTanggalWaktu(data.waktu_bayar)} />
+        <Baris
+          label="Total"
+          value={<span className="tnum text-[15px]">Rp {rupiah(data.total)}</span>}
+        />
+        <Baris label="Status" value={metaBayar(data.status_bayar).label} />
+        <Baris
+          label="Pembayaran"
+          value={`${labelJenis(data.jenis_bayar)}${
+            data.metode ? ` · ${labelMetode(data.metode)}` : ""
+          }`}
+        />
+        <Baris label="Jumlah cetak" value={`${data.jumlah_cetak || 0}× (asli + salinan)`} />
+      </div>
+      <p className="mt-3 text-[11px] leading-snug text-muted-foreground">
+        Halaman ini hanya menampilkan data untuk mencocokkan keaslian. Rincian pemeriksaan tidak
+        ditampilkan.
+      </p>
+    </div>
   );
 }

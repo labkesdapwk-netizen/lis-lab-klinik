@@ -27,7 +27,10 @@ function topeng(angka) {
   return `${angka.slice(0, 2)}/${angka.slice(2, 4)}/${angka.slice(4, 8)}`;
 }
 
-const dariAngka = (v) => String(v || "").replace(/\D/g, "").slice(0, 8);
+const dariAngka = (v) =>
+  String(v || "")
+    .replace(/\D/g, "")
+    .slice(0, 8);
 
 export function TanggalLahirField({ value, onChange, dariNik }) {
   const [teks, setTeks] = useState(() => keTeks(value));
@@ -98,17 +101,19 @@ export function TanggalLahirField({ value, onChange, dariNik }) {
         </Popover>
       </div>
 
-      <span className="mt-1 flex items-center justify-between gap-2 text-[11px]">
-        <span className="text-muted-foreground">Contoh: 15081990</span>
-        {usia ? <span className="tnum font-semibold text-foreground">{usia}</span> : null}
-      </span>
+      {/* Umur tampil jelas agar salah ketik (mis. tahun 2997 / 1897) langsung terlihat. */}
+      {usia ? (
+        <span className="tnum mt-1 inline-flex items-center gap-1 rounded bg-sky-50 px-1.5 py-0.5 text-[12px] text-sky-900 ring-1 ring-sky-200">
+          Umur <b className="font-bold">{usia}</b>
+        </span>
+      ) : (
+        <span className="mt-1 block text-[11px] text-muted-foreground">Contoh: 15081990</span>
+      )}
       {pesan ? (
         <span className="mt-0.5 block text-[11px] font-semibold text-red-600">{pesan}</span>
       ) : null}
       {dariNik && iso && !pesan ? (
-        <span className="mt-0.5 block text-[11px] text-muted-foreground">
-          Dari NIK — cek lagi
-        </span>
+        <span className="mt-0.5 block text-[11px] text-muted-foreground">Dari NIK — cek lagi</span>
       ) : null}
     </>
   );
