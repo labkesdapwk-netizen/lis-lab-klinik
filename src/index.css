@@ -62,3 +62,39 @@
     font-variant-numeric: tabular-nums;
   }
 }
+/* ── Kiosk antrean (layar sentuh): animasi ringan, hanya transform & opacity ── */
+@keyframes kiosk-denyut {
+  0% { transform: scale(1); opacity: 0.55; }
+  70%, 100% { transform: scale(1.12); opacity: 0; }
+}
+@keyframes kiosk-melayang {
+  0%, 100% { transform: translateY(6px); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes kiosk-gumpal-a {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(12vw, 8vh); }
+}
+@keyframes kiosk-gumpal-b {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(-10vw, -6vh); }
+}
+@keyframes kiosk-gumpal-c {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(6vw, -10vh); }
+}
+.kiosk-cincin { animation: kiosk-denyut 2s ease-out infinite; will-change: transform, opacity; }
+.kiosk-melayang { animation: kiosk-melayang 4s ease-in-out infinite; will-change: transform; }
+.kiosk-gumpal { will-change: transform; }
+.kiosk-gumpal-a { animation: kiosk-gumpal-a 38s ease-in-out infinite; }
+.kiosk-gumpal-b { animation: kiosk-gumpal-b 46s ease-in-out infinite; }
+.kiosk-gumpal-c { animation: kiosk-gumpal-c 54s ease-in-out infinite; }
+.kiosk-hitung-mundur { animation: kiosk-hitung-mundur 5s linear forwards; transform-origin: left; }
+@keyframes kiosk-hitung-mundur {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kiosk-cincin { animation: none; opacity: 0; }
+  .kiosk-melayang, .kiosk-gumpal-a, .kiosk-gumpal-b, .kiosk-gumpal-c, .kiosk-hitung-mundur { animation: none; }
+}
