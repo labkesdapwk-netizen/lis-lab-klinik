@@ -339,6 +339,20 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
               <span className="mb-1 block text-[12px] font-semibold text-foreground">
                 Poin yang sudah dijelaskan ke pasien<span className="ml-0.5 text-red-600">*</span>
               </span>
+              <button
+                type="button"
+                onClick={() => set("poin", poinLengkap ? [] : POIN_PENJELASAN.map((p) => p.kode))}
+                className={cn(
+                  "mb-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded border px-3 py-2 text-[13px] font-semibold",
+                  poinLengkap
+                    ? "border-emerald-400 bg-emerald-50 text-emerald-800"
+                    : "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
+                )}
+              >
+                {poinLengkap
+                  ? "✓ Semua poin sudah dijelaskan"
+                  : "Semua poin sudah dijelaskan (tujuan, prosedur, risiko, hak menolak)"}
+              </button>
               <div className="grid gap-1.5 sm:grid-cols-2">
                 {POIN_PENJELASAN.map((p) => (
                   <label

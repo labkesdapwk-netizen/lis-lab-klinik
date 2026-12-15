@@ -19,7 +19,6 @@ import { PrintArea } from "@/components/common/PrintArea";
 import { LabelPrint } from "@/components/order/LabelPrint";
 import { IdentitasPasien } from "@/components/specimen/IdentitasPasien";
 import { RingkasOrder } from "@/components/specimen/RingkasOrder";
-import { CekIdentitas } from "@/components/specimen/CekIdentitas";
 import { DaftarMenungguSampling, sudahBayar } from "@/components/specimen/DaftarMenungguSampling";
 import { ConsentForm } from "@/components/order/ConsentForm";
 import { ConsentPrint } from "@/components/order/ConsentPrint";
@@ -147,7 +146,7 @@ function SamplingPage() {
   const [pesan, setPesan] = useState("");
   const [hasil, setHasil] = useState(null);
   const [namaTes, setNamaTes] = useState([]);
-  const [identitas, setIdentitas] = useState([]);
+  const [menitLalu, setMenitLalu] = useState(0);
   const [lokasi, setLokasi] = useState("");
   const [volume, setVolume] = useState({});
   const [tabung, setTabung] = useState({});
@@ -180,7 +179,7 @@ function SamplingPage() {
     setNamaTes([]);
     muatConsent(res.order.id);
     muatTes(res.order.id);
-    setIdentitas([]);
+    setMenitLalu(0);
     setPuasa({ status: "", jam: "" });
     setLokasi(res.order.lokasi_pengambilan || LOKASI_DEFAULT);
     setVolume(Object.fromEntries(res.specimens.map((s) => [s.id, s.volume || ""])));
@@ -241,7 +240,6 @@ function SamplingPage() {
   const menunggu = urut.filter((s) => s.status === "menunggu_sampling");
   const butuhPuasa = perluPuasa(namaTes);
 
-  const identitasOk = identitas.length >= 2;
   const consentWajib = persetujuanWajib(menunggu);
   const consentMenolak = consent?.status === "menolak";
   const consentOk = consentMenolak ? false : !!consent || !consentWajib;
@@ -255,7 +253,6 @@ function SamplingPage() {
   const sampelOk = menunggu.length > 0 && !kurangAlasan.length && puasaOk;
 
   const syarat = [
-    !identitasOk && "cocokkan minimal 2 identitas",
     !consentOk && (consentMenolak ? "pasien menolak tindakan" : "persetujuan tindakan"),
     kurangAlasan.length && "alasan tabung gagal/ditunda",
     !puasaOk && "status puasa",
@@ -275,7 +272,10 @@ function SamplingPage() {
       const res = await kirimSampling({
         data: {
           order_id: hasil.order.id,
-          identitas_dicek: identitas,
+          // Identitas dicocokkan lisan (pasien menyebut nama & tgl lahir vs label tabung);
+          // tombol Selesai = konfirmasi petugas.
+          identitas_dicek: ["nama", "tgl_lahir"],
+          menit_lalu: menitLalu,
           lokasi_ambil: lokasi,
           volume,
           tabung,
@@ -317,23 +317,22 @@ function SamplingPage() {
     <div>
       <PageHeader
         title="Sampling Spesimen"
-        description="Pindai barcode atau ketik no. lab → cocokkan identitas → persetujuan → ambil sampel → simpan"
+        description="Klik nama pasien → cocokkan identitas & jelaskan tindakan → pasien tanda tangan → ambil sampel → Selesai"
       />
 
       <form
         onSubmit={cariKode}
         className="mb-3 flex flex-wrap items-end gap-2 rounded border border-border bg-card p-2"
       >
-        <Field label="Barcode / no. lab" className="min-w-[240px] flex-1">
+        <Field label="Cari no. lab / pindai barcode (opsional)" className="min-w-[240px] flex-1">
           <Input
-            autoFocus
             value={kode}
             onChange={(e) => setKode(e.target.value)}
-            placeholder="Pindai atau ketik LK-261130-0001-DAR"
-            className="h-11 font-mono text-[15px] uppercase"
+            placeholder="Atau klik nama pasien di daftar di bawah"
+            className="h-9 font-mono text-[13px] uppercase"
           />
         </Field>
-        <Button type="submit" className="h-11 gap-1.5" disabled={cari}>
+        <Button type="submit" variant="outline" className="h-9 gap-1.5" disabled={cari}>
           {cari ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanLine className="h-4 w-4" />}
           Cari order
         </Button>
@@ -379,9 +378,8 @@ function SamplingPage() {
             {/* Indikator langkah ringkas */}
             <ol className="ml-auto flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
               {[
-                ["1", "Identitas", identitasOk],
-                ["2", "Persetujuan", consentOk],
-                ["3", "Sampel", sampelOk],
+                ["1", "Persetujuan", consentOk],
+                ["2", "Sampel", sampelOk],
               ].map(([no, label, ok]) => (
                 <li
                   key={no}
@@ -408,15 +406,19 @@ function SamplingPage() {
             </p>
           ) : (
             <>
-              <Langkah no="1" judul="Cocokkan identitas" selesai={identitasOk} aktif={!identitasOk}>
-                <CekIdentitas value={identitas} onChange={setIdentitas} />
-              </Langkah>
+              <p className="rounded border border-sky-200 bg-sky-50 px-3 py-2 text-[13px] text-sky-950">
+                <b>Identifikasi:</b> minta pasien{" "}
+                <b>menyebutkan sendiri nama lengkap & tanggal lahir</b>, cocokkan dengan kartu di
+                atas dan <b>label tabung</b>. Jangan membacakan data lalu meminta pasien mengiyakan.
+                Tempel label di depan pasien.
+              </p>
 
               <Langkah
-                no="2"
+                no="1"
                 judul="Jelaskan tindakan & minta persetujuan"
+                keterangan="Arahkan laptop ke pasien — tanda tangan dengan touchpad/mouse"
                 selesai={consentOk}
-                aktif={identitasOk && !consentOk}
+                aktif={!consentOk}
               >
                 <div
                   className={cn(
@@ -494,30 +496,12 @@ function SamplingPage() {
               </Langkah>
 
               <Langkah
-                no="3"
-                judul="Cetak label & ambil sampel"
-                keterangan="Urutan sesuai order of draw (CLSI): sitrat → serum → heparin → EDTA → fluorida, lalu wadah non-darah"
-                selesai={sampelOk && identitasOk && consentOk}
-                aktif={identitasOk && consentOk}
+                no="2"
+                judul="Ambil sampel"
+                keterangan="Label dari pendaftaran · urutan order of draw (CLSI): sitrat → serum → heparin → EDTA → fluorida, lalu wadah non-darah · klik Gagal/Ditunda hanya bila ada kendala"
+                selesai={sampelOk && consentOk}
+                aktif={consentOk}
               >
-                <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="gap-1.5"
-                    disabled={!identitasOk || !menunggu.length}
-                    title={identitasOk ? "Cetak semua label" : "Cocokkan identitas dulu"}
-                    onClick={() => setCetak(menunggu)}
-                  >
-                    <Printer className="h-3.5 w-3.5" /> Cetak semua label ({menunggu.length})
-                  </Button>
-                  {!identitasOk ? (
-                    <span className="text-[11px] text-muted-foreground">
-                      Label dicetak setelah identitas dicocokkan, tepat sebelum tabung ditempeli.
-                    </span>
-                  ) : null}
-                </div>
-
                 {!urut.length ? (
                   <p className="text-[12px] text-muted-foreground">
                     Order ini belum memiliki spesimen.
@@ -565,11 +549,11 @@ function SamplingPage() {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="ml-auto h-7 gap-1 px-2 text-[11px]"
-                                disabled={!identitasOk}
+                                className="ml-auto h-7 gap-1 px-2 text-[11px] text-muted-foreground"
+                                title="Cetak ulang bila label rusak/hilang"
                                 onClick={() => setCetak([sp])}
                               >
-                                <Printer className="h-3 w-3" /> Label
+                                <Printer className="h-3 w-3" /> Cetak ulang label
                               </Button>
                             ) : null}
                           </div>
@@ -600,19 +584,7 @@ function SamplingPage() {
                                   </button>
                                 ))}
                               </div>
-                              {st === "terambil" ? (
-                                <label className="flex items-center gap-1.5">
-                                  <span className="text-[11px] text-muted-foreground">Volume</span>
-                                  <Input
-                                    className="h-7 w-[90px] text-[12px]"
-                                    value={volume[sp.id] ?? ""}
-                                    onChange={(e) =>
-                                      setVolume((v) => ({ ...v, [sp.id]: e.target.value }))
-                                    }
-                                    placeholder="–"
-                                  />
-                                </label>
-                              ) : (
+                              {st === "terambil" ? null : (
                                 <div className="flex min-w-[220px] flex-1 flex-wrap items-center gap-1">
                                   <Input
                                     className="h-7 min-w-[180px] flex-1 text-[12px]"
@@ -698,25 +670,48 @@ function SamplingPage() {
                 ) : null}
               </Langkah>
 
-              <div className="flex flex-wrap items-end gap-2 rounded border border-border bg-card p-3">
-                <Field label="Lokasi pengambilan" className="w-[240px]">
-                  <Input
-                    value={lokasi}
-                    onChange={(e) => setLokasi(e.target.value)}
-                    placeholder="Ruang sampling / poli"
-                  />
-                </Field>
-                <p className="text-[11px] text-muted-foreground">
-                  Petugas: <b>{user?.full_name || user?.email}</b> · jam ambil dicatat otomatis saat
-                  disimpan
-                </p>
+              <div className="flex flex-wrap items-center gap-2 rounded border border-border bg-card p-3">
+                <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+                  <span className="text-muted-foreground">Jam ambil:</span>
+                  {[
+                    [0, "Barusan"],
+                    [5, "5 mnt lalu"],
+                    [10, "10 mnt lalu"],
+                    [15, "15 mnt lalu"],
+                  ].map(([m, l]) => (
+                    <button
+                      key={m}
+                      type="button"
+                      role="radio"
+                      aria-checked={menitLalu === m}
+                      onClick={() => setMenitLalu(m)}
+                      className={cn(
+                        "rounded border px-2 py-0.5 text-[11.5px] font-semibold",
+                        menitLalu === m
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border bg-white hover:bg-muted"
+                      )}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                  <span className="text-[11px] text-muted-foreground">
+                    · Petugas: <b>{user?.full_name || user?.email}</b>
+                  </span>
+                </div>
                 <Button
-                  className="ml-auto gap-1.5"
+                  size="lg"
+                  className="ml-auto h-12 gap-2 px-5 text-[14px]"
                   disabled={saving || syarat.length > 0 || !menunggu.length}
                   onClick={simpan}
                 >
-                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  Simpan sampling{menunggu.length ? ` (${jumlahAmbil} terambil)` : ""}
+                  {saving ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-5 w-5" />
+                  )}
+                  Selesai — identitas sudah dicocokkan
+                  {menunggu.length ? ` (${jumlahAmbil} tabung)` : ""}
                 </Button>
                 {syarat.length ? (
                   <p className="w-full text-[11px] text-muted-foreground">

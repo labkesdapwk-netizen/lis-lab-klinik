@@ -33,6 +33,17 @@ export const JENIS_TINDAKAN = [
     wajib_tertulis: true,
   },
   {
+    kode: "kerokan_kulit",
+    label: "Sayatan/kerokan jaringan kulit (slit skin smear)",
+    tujuan:
+      "mengambil cairan jaringan kulit untuk pemeriksaan mikroskopis yang diminta (mis. BTA kusta/Morbus Hansen)",
+    prosedur:
+      "kulit pada lokasi yang ditentukan (mis. cuping telinga atau bercak kulit) dibersihkan dengan alkohol, dijepit hingga pucat, lalu disayat kecil dan dangkal dengan skalpel steril sekali pakai; cairan jaringan dioleskan ke kaca objek, kemudian bekas sayatan ditekan dengan kasa steril",
+    risiko:
+      "nyeri ringan, perdarahan kecil, bekas sayatan kecil, dan—jarang—infeksi pada bekas sayatan",
+    wajib_tertulis: true,
+  },
+  {
     kode: "mandiri",
     label: "Penampungan urine/feses mandiri",
     tujuan: "mengumpulkan sampel urine atau feses untuk pemeriksaan laboratorium",
@@ -66,6 +77,8 @@ export function infoTindakan(kode) {
 export function tindakanSpesimen(jenis) {
   const teks = String(jenis || "");
   if (/swab|usap/i.test(teks)) return "swab";
+  // "Apus kulit" / kerokan jaringan kulit (mis. Morbus Hansen) — tindakan sayatan, bukan darah vena.
+  if (/kerokan|sayatan|slit|kulit|cuping/i.test(teks)) return "kerokan_kulit";
   if (/kapiler|tusuk jari/i.test(teks)) return "darah_kapiler";
   if (infoTabung(teks).kunci !== "lain") return "darah_vena";
   if (/urin|feses|tinja|faeces|sputum|dahak|sperma|semen/i.test(teks)) return "mandiri";
