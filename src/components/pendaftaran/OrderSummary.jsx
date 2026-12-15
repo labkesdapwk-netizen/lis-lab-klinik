@@ -91,14 +91,14 @@ export function OrderSummary({
           </p>
           <p className="truncate font-semibold">
             {konsul
-              ? "Konsul dokter jaga"
+              ? "Konsultasi dokter"
               : aps
                 ? "Atas permintaan sendiri (APS)"
                 : form.dokter_pengirim || form.nama_faskes_perujuk || "—"}
           </p>
           <p className="tnum truncate text-muted-foreground">
             {konsul
-              ? "Pemeriksaan ditentukan dokter jaga"
+              ? "Pemeriksaan ditentukan dokter"
               : aps
                 ? "Tanpa dokter pengirim"
                 : form.pengirim_telp || "—"}
@@ -153,7 +153,7 @@ export function OrderSummary({
         </p>
         {konsul ? (
           <p className="mt-1 text-[12px] text-muted-foreground">
-            Pemeriksaan ditentukan dokter jaga saat konsul.
+            Pemeriksaan ditentukan dokter saat konsultasi.
           </p>
         ) : tes.length === 0 ? (
           <p className="mt-1 text-[12px] text-muted-foreground">Belum ada pemeriksaan dipilih.</p>
@@ -179,7 +179,7 @@ export function OrderSummary({
         <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Total tarif</p>
         {konsul ? (
           <p className="mt-1 text-[11px] text-muted-foreground">
-            Total tarif dihitung setelah konsul dokter jaga.
+            Total tarif dihitung setelah konsultasi dokter.
           </p>
         ) : biaya.paket.length || biaya.satuan.jumlah ? (
           <ul className="mt-1 space-y-0.5 text-[11px]">

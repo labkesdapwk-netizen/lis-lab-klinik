@@ -42,7 +42,7 @@ import { TombolCekDr } from "@/components/satusehat/TombolCekDr";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
 import { daftarAktif } from "@/lib/lab-api";
-import { simpanData } from "@/lib/server-fns";
+import { simpanData, tandaiLabelDicetakFn } from "@/lib/server-fns";
 import { useAuth } from "@/lib/AuthContext";
 import {
   canHandleSpecimen,
@@ -73,6 +73,7 @@ function OrderDetail() {
   const bolehSerah = canSerahHasil(user);
   const bolehSatusehat = canManageSatusehat(user);
   const simpan = useServerFn(simpanData);
+  const tandaiLabel = useServerFn(tandaiLabelDicetakFn);
 
   const [order, setOrder] = useState(null);
   const [items, setItems] = useState([]);
@@ -179,14 +180,17 @@ function OrderDetail() {
   // Baru disimpan dari pendaftaran: label langsung dicetak sekali tanpa klik tambahan.
   const sudahCetakOtomatis = useRef(false);
   useEffect(() => {
-    if (!label || sudahCetakOtomatis.current || loading || !order) return;
+    // Hasil konsultasi dokter: pendaftaran yang membuka order langsung mencetak label.
+    const dariKonsul = !!order?.label_perlu_cetak && boleh;
+    if ((!label && !dariKonsul) || sudahCetakOtomatis.current || loading || !order) return;
     const daftar = spesimenBerlabel(specimens);
     if (!daftar.length) return;
     sudahCetakOtomatis.current = true;
     setCetakLabel(daftar);
     // Hapus tanda dari URL agar muat ulang halaman tidak mencetak lagi.
-    navigate({ search: (p) => ({ ...p, label: undefined }), replace: true });
-  }, [label, loading, order, specimens, navigate]);
+    if (label) navigate({ search: (p) => ({ ...p, label: undefined }), replace: true });
+    if (dariKonsul) tandaiLabel({ data: { order_id: order.id } }).catch(() => {});
+  }, [label, loading, order, specimens, navigate, boleh, tandaiLabel]);
 
   useEffect(() => {
     if (konsen && order && !sudahBuka.current) {
@@ -416,8 +420,8 @@ function OrderDetail() {
 
       {order.status === "menunggu_konsul" ? (
         <div className="mb-3 rounded border border-orange-300 bg-orange-50 px-3 py-2 text-[12px] font-semibold text-orange-900">
-          Menunggu konsul dokter jaga — anamnesis, diagnosis, dan pemeriksaan diisi pada halaman
-          Konsul Dokter Jaga.
+          Menunggu konsultasi dokter — anamnesis, diagnosis, dan pemeriksaan diisi pada halaman
+          Konsultasi Dokter.
         </div>
       ) : null}
 

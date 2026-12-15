@@ -10,7 +10,7 @@ import { formatTanggalWaktu } from "@/lib/format";
 
 export const Route = createFileRoute("/_authed/konsul/")({
   component: KonsulPage,
-  head: () => ({ meta: [{ title: "Konsul Dokter Jaga · LIS Labkes Purwakarta" }] }),
+  head: () => ({ meta: [{ title: "Konsultasi Dokter · LIS Labkes Purwakarta" }] }),
 });
 
 function KonsulPage() {
@@ -76,16 +76,16 @@ function KonsulPage() {
     {
       key: "status",
       header: "Status",
-      render: () => <StatusBadge tone="orange">Menunggu konsul</StatusBadge>,
+      render: () => <StatusBadge tone="orange">Menunggu konsultasi</StatusBadge>,
     },
   ];
 
   if (!boleh) {
     return (
       <div>
-        <PageHeader title="Konsul Dokter Jaga" />
+        <PageHeader title="Konsultasi Dokter" />
         <p className="rounded border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
-          Halaman ini hanya untuk dokter jaga dan admin laboratorium.
+          Halaman ini hanya untuk dokter dan admin laboratorium.
         </p>
       </div>
     );
@@ -94,20 +94,20 @@ function KonsulPage() {
   return (
     <div>
       <PageHeader
-        title="Konsul Dokter Jaga"
+        title="Konsultasi Dokter"
         description="Antrean pasien tanpa surat pengantar · urut waktu daftar (terlama di atas)"
       />
 
       <DataTable
-        title="Antrean konsul"
-        meta={`${rows.length} order menunggu konsul`}
+        title="Antrean konsultasi"
+        meta={`${rows.length} order menunggu konsultasi`}
         columns={columns}
         rows={rows}
         loading={loading}
         onRowClick={(r) => navigate({ to: "/konsul/$orderId", params: { orderId: r.id } })}
         exportName="antrean-konsul"
-        emptyTitle="Tidak ada antrean konsul"
-        emptyText="Belum ada order yang menunggu konsul dokter jaga."
+        emptyTitle="Tidak ada antrean konsultasi"
+        emptyText="Belum ada order yang menunggu konsultasi dokter."
       />
     </div>
   );

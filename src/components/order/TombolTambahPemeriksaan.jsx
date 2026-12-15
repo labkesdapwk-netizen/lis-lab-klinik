@@ -16,7 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { kembalikanKonsulFn } from "@/lib/server-fns";
 
-/** Kirim order jalur pengantar ke konsul dokter jaga untuk pemeriksaan tambahan. */
+/** Kirim order jalur pengantar ke konsultasi dokter untuk pemeriksaan tambahan. */
 export function TombolTambahPemeriksaan({ order, onSelesai }) {
   const kirim = useServerFn(kembalikanKonsulFn);
   const [saving, setSaving] = useState(false);
@@ -25,10 +25,10 @@ export function TombolTambahPemeriksaan({ order, onSelesai }) {
     setSaving(true);
     try {
       await kirim({ data: { order_id: order.id } });
-      toast.success("Order dikirim ke konsul dokter jaga");
+      toast.success("Order dikirim ke konsultasi dokter");
       onSelesai?.();
     } catch (err) {
-      toast.error(err?.message || "Gagal mengirim ke konsul");
+      toast.error(err?.message || "Gagal mengirim ke konsultasi dokter");
     } finally {
       setSaving(false);
     }
@@ -48,16 +48,16 @@ export function TombolTambahPemeriksaan({ order, onSelesai }) {
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Kirim ke konsul dokter jaga?</AlertDialogTitle>
+          <AlertDialogTitle>Kirim ke konsultasi dokter?</AlertDialogTitle>
           <AlertDialogDescription>
-            Order kembali berstatus <strong>Menunggu konsul</strong> agar dokter jaga menambahkan
+            Order kembali berstatus <strong>Menunggu konsultasi</strong> agar dokter menambahkan
             pemeriksaan di luar surat pengantar. Pemeriksaan yang sudah ada tetap tersimpan dan
             tidak dapat dihapus.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Batal</AlertDialogCancel>
-          <AlertDialogAction onClick={jalankan}>Ya, kirim ke konsul</AlertDialogAction>
+          <AlertDialogAction onClick={jalankan}>Ya, kirim ke konsultasi dokter</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

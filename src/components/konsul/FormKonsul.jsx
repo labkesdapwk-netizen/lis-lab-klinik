@@ -1,19 +1,21 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, Send } from "lucide-react";
+import { Loader2, RotateCcw, Send } from "lucide-react";
 import { Field } from "@/components/common/Field";
 import QuickTextInput from "@/components/quicktext/QuickTextInput";
 import QuickTextTextarea from "@/components/quicktext/QuickTextTextarea";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { DiagnosisIcdFields } from "@/components/order/DiagnosisIcdFields";
+import { ChipDiagnosisCepat } from "@/components/order/ChipDiagnosisCepat";
 import { TestPicker } from "@/components/pendaftaran/TestPicker";
 import { PaketPicker } from "@/components/pendaftaran/PaketPicker";
-import { simpanKonsulFn } from "@/lib/server-fns";
+import { kunjunganPasienFn, simpanKonsulFn } from "@/lib/server-fns";
+import { formatTanggal } from "@/lib/format";
 
 /**
- * Formulir konsul dokter jaga: anamnesis, keterangan klinis/diagnosis, lalu
+ * Formulir konsultasi dokter: anamnesis, keterangan klinis/diagnosis, lalu
  * pemilihan pemeriksaan/paket. Item yang sudah ada tidak dapat dihapus.
  */
 export function FormKonsul({ order, itemsLama = [], tests = [], paket = [], onSelesai }) {
@@ -27,6 +29,24 @@ export function FormKonsul({ order, itemsLama = [], tests = [], paket = [], onSe
   const [selected, setSelected] = useState({});
   const [paketDipilih, setPaketDipilih] = useState({});
   const [saving, setSaving] = useState(false);
+  const muatKunjungan = useServerFn(kunjunganPasienFn);
+  const [kunjungan, setKunjungan] = useState([]);
+
+  // Kunjungan sebelumnya (pasien kontrol rutin): pemeriksaannya bisa diulang 1 klik.
+  useEffect(() => {
+    if (!order.patient_id) return;
+    let batal = false;
+    muatKunjungan({ data: { patient_id: order.patient_id } })
+      .then((rows) => {
+        if (!batal) {
+          setKunjungan((rows || []).filter((k) => k.id !== order.id && k.kode_tes?.length));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      batal = true;
+    };
+  }, [muatKunjungan, order.patient_id, order.id]);
 
   const kodeLama = useMemo(() => new Set(itemsLama.map((i) => i.test_kode)), [itemsLama]);
   const petaTest = useMemo(() => new Map(tests.map((t) => [t.kode, t])), [tests]);
@@ -92,6 +112,29 @@ export function FormKonsul({ order, itemsLama = [], tests = [], paket = [], onSe
     });
   }
 
+  /** Centang lagi paket & pemeriksaan satuan dari kunjungan sebelumnya. */
+  function ulangi(k) {
+    const petaPaket = new Map(paket.map((p) => [p.kode || p.id, p]));
+    const tambahPaket = {};
+    const tambahTes = {};
+    const hilang = [];
+    (k.paket || []).forEach((pk) => {
+      const p = petaPaket.get(pk.kode);
+      if (!p || p.aktif === false) hilang.push(pk.nama);
+      else tambahPaket[pk.kode] = p;
+    });
+    (k.satuan || []).forEach((it) => {
+      const t = petaTest.get(it.kode);
+      if (!t || t.aktif === false) hilang.push(it.nama);
+      else tambahTes[it.kode] = t;
+    });
+    setPaketDipilih((prev) => ({ ...prev, ...tambahPaket }));
+    setSelected((prev) => ({ ...prev, ...tambahTes }));
+    const n = Object.keys(tambahPaket).length + Object.keys(tambahTes).length;
+    if (n) toast.success(`Pemeriksaan kunjungan ${formatTanggal(k.tanggal)} dicentang lagi`);
+    if (hilang.length) toast.warning(`Tidak tersedia lagi: ${hilang.join(", ")}`);
+  }
+
   async function kirim() {
     if (!form.diagnosis_klinis.trim()) {
       toast.error("Keterangan klinis/diagnosis wajib diisi");
@@ -121,12 +164,10 @@ export function FormKonsul({ order, itemsLama = [], tests = [], paket = [], onSe
           })),
         },
       });
-      toast.success(
-        `Konsul ${res.no_lab} dikirim ke pendaftaran · ${res.total} pemeriksaan`
-      );
+      toast.success(`Konsultasi ${res.no_lab} dikirim ke pendaftaran · ${res.total} pemeriksaan`);
       onSelesai?.();
     } catch (err) {
-      toast.error(err?.message || "Gagal mengirim konsul");
+      toast.error(err?.message || "Gagal mengirim konsultasi");
     } finally {
       setSaving(false);
     }
@@ -152,6 +193,9 @@ export function FormKonsul({ order, itemsLama = [], tests = [], paket = [], onSe
           placeholder="mis. Demam tifoid, anemia"
         />
       </Field>
+      <div className="-mt-1.5">
+        <ChipDiagnosisCepat form={form} set={set} />
+      </div>
 
       <div className="rounded border border-dashed border-border bg-muted/30 p-3">
         <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
@@ -179,16 +223,40 @@ export function FormKonsul({ order, itemsLama = [], tests = [], paket = [], onSe
         </div>
       ) : null}
 
+      {kunjungan.length ? (
+        <div className="rounded border border-sky-200 bg-sky-50/60 px-3 py-2">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-sky-800">
+            Kunjungan sebelumnya
+          </p>
+          <ul className="mt-1 space-y-1">
+            {kunjungan.map((k) => (
+              <li key={k.id} className="flex items-start gap-2 text-[12px]">
+                <div className="min-w-0 flex-1">
+                  <span className="tnum font-semibold">{formatTanggal(k.tanggal)}</span>
+                  <span className="tnum text-muted-foreground"> · {k.no_lab}</span>
+                  <span className="block truncate text-muted-foreground" title={k.tes.join(", ")}>
+                    {k.tes.join(", ")}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => ulangi(k)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded border border-sky-300 bg-white px-2 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-100"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Ulangi pemeriksaan
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       <div>
         <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
           Paket pemeriksaan
         </p>
-        <PaketPicker
-          paket={paket}
-          loading={false}
-          selected={paketDipilih}
-          onToggle={togglePaket}
-        />
+        <PaketPicker paket={paket} loading={false} selected={paketDipilih} onToggle={togglePaket} />
       </div>
 
       <div>
@@ -205,7 +273,11 @@ export function FormKonsul({ order, itemsLama = [], tests = [], paket = [], onSe
       </div>
 
       <Button className="w-full" size="sm" disabled={saving} onClick={kirim}>
-        {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+        {saving ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <Send className="h-3.5 w-3.5" />
+        )}
         Validasi &amp; kirim ke pendaftaran
       </Button>
     </div>

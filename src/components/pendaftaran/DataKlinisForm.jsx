@@ -3,9 +3,8 @@ import { DiagnosisIcdFields } from "@/components/order/DiagnosisIcdFields";
 import { SuratPengantarFields } from "@/components/pendaftaran/SuratPengantarFields";
 import QuickTextInput from "@/components/quicktext/QuickTextInput";
 import QuickTextTextarea from "@/components/quicktext/QuickTextTextarea";
-import { DIAGNOSIS_CEPAT } from "@/lib/diagnosis-cepat";
+import { ChipDiagnosisCepat } from "@/components/order/ChipDiagnosisCepat";
 import { LOKASI_SAMPEL_KIRIMAN } from "@/lib/quicktext";
-import { ICD10_BAWAAN } from "@/lib/icd10";
 import { cn } from "@/lib/utils";
 
 const TIDAK_TERCANTUM = "Tidak tercantum di pengantar";
@@ -14,21 +13,6 @@ const TIDAK_TERCANTUM = "Tidak tercantum di pengantar";
 export function DataKlinisForm({ form, set, dokter = [], saranAsal = [] }) {
   const tidakTercantum = form.diagnosis_klinis === TIDAK_TERCANTUM;
   const sampelKiriman = form.lokasi_pengambilan === LOKASI_SAMPEL_KIRIMAN;
-
-  /** Pilih diagnosis cepat sekaligus isi saran obat & lama konsumsi (masih dapat diubah). */
-  function pilihCepat(t) {
-    set("diagnosis_klinis", t.teks);
-    // Isi ICD-10 hanya bila kode masih bawaan / kosong / berasal dari chip lain (tidak menimpa ketikan).
-    const kodeSekarang = String(form.diagnosis_icd10_kode || "").trim();
-    const dariChip = DIAGNOSIS_CEPAT.some((d) => d.icd?.kode === kodeSekarang);
-    if (!kodeSekarang || kodeSekarang === ICD10_BAWAAN.kode || dariChip) {
-      const icd = t.icd || ICD10_BAWAAN;
-      set("diagnosis_icd10_kode", icd.kode);
-      set("diagnosis_icd10_display", icd.display);
-    }
-    if (t.obat) set("obat_dikonsumsi", t.obat);
-    if (t.lama) set("lama_konsumsi_obat", t.lama);
-  }
 
   /** Diagnosis tidak tercantum: isi teks baku (konfirmasi ke dokter pengirim dilakukan langsung). */
   function toggleTidakTercantum(checked) {
@@ -59,25 +43,7 @@ export function DataKlinisForm({ form, set, dokter = [], saranAsal = [] }) {
             placeholder="mis. Demam tifoid, anemia"
           />
         </Field>
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold text-muted-foreground">Diagnosis cepat:</span>
-          {DIAGNOSIS_CEPAT.map((t) => (
-            <button
-              key={t.teks}
-              type="button"
-              onClick={() => pilihCepat(t)}
-              className={cn(
-                "rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors",
-                form.diagnosis_klinis === t.teks
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "border-border bg-white text-muted-foreground hover:border-primary/50 hover:text-foreground"
-              )}
-            >
-              {t.teks}
-              {t.icd ? <span className="ml-1 opacity-60">{t.icd.kode}</span> : null}
-            </button>
-          ))}
-        </div>
+        <ChipDiagnosisCepat form={form} set={set} isiObat />
         <label className="mt-2 flex items-center gap-1.5 text-[12px] font-medium text-foreground">
           <input
             type="checkbox"

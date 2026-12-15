@@ -1,6 +1,6 @@
 // Label, warna, dan urutan status order / item pemeriksaan.
 export const ORDER_STATUS = [
-  { value: "menunggu_konsul", label: "Menunggu konsul", tone: "orange" },
+  { value: "menunggu_konsul", label: "Menunggu konsultasi", tone: "orange" },
   { value: "terdaftar", label: "Terdaftar", tone: "blue" },
   { value: "menunggu_bayar", label: "Menunggu bayar", tone: "yellow" },
   { value: "sampling", label: "Sampling", tone: "teal" },

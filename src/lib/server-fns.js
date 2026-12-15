@@ -86,7 +86,12 @@ import { simpanRisiko } from "@/lib/risiko.server";
 import { simpanKeluhan } from "@/lib/keluhan.server";
 import { akuiDokumen, daftarBacaDokumen, simpanDokumen } from "@/lib/dokumen.server";
 import { simpanReview } from "@/lib/review.server";
-import { batalkanKonsul, kembalikanKeKonsul, simpanKonsul } from "@/lib/konsul.server";
+import {
+  batalkanKonsul,
+  kembalikanKeKonsul,
+  simpanKonsul,
+  tandaiLabelDicetak,
+} from "@/lib/konsul.server";
 import { arahkanKeKonsul, simpanKlarifikasi } from "@/lib/klarifikasi.server";
 import {
   ajukanPembatalan,
@@ -1478,7 +1483,13 @@ export const selesaikanKunjunganFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => selesaikanKunjungan(context.getBase44(), data));
 
-// ——— Konsul dokter jaga (order tanpa surat pengantar) ———
+// ——— Konsultasi dokter (order tanpa surat pengantar) ———
+
+/** Label hasil konsultasi sudah dicetak pendaftaran. */
+export const tandaiLabelDicetakFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ order_id: z.string().min(1) }))
+  .handler(async ({ data, context }) => tandaiLabelDicetak(context.getBase44(), data));
 
 /** Validasi konsul: anamnesis + diagnosis + pemeriksaan, lalu kirim ke pendaftaran. */
 export const simpanKonsulFn = createServerFn({ method: "POST" })
@@ -1524,7 +1535,7 @@ export const simpanKlarifikasiFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => simpanKlarifikasi(context.getBase44(), data));
 
-/** Arahkan order pengantar yang belum jelas ke dokter jaga. */
+/** Arahkan order pengantar yang belum jelas ke dokter. */
 export const arahkanKonsulFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ order_id: z.string().min(1) }))

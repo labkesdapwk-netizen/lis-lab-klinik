@@ -2,7 +2,7 @@
 
 export const MODUL_QUICKTEXT = [
   { value: "pendaftaran", label: "Pendaftaran" },
-  { value: "konsul", label: "Konsul dokter jaga" },
+  { value: "konsul", label: "Konsultasi dokter" },
   { value: "spesimen", label: "Sampling & spesimen" },
   { value: "hasil", label: "Input & koreksi hasil" },
   { value: "kritis", label: "Lapor nilai kritis" },

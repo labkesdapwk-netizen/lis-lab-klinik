@@ -55,10 +55,10 @@ export function KlarifikasiPengantarPanel({ order, boleh, onSaved }) {
     setProses("konsul");
     try {
       await arahkan({ data: { order_id: order.id } });
-      toast.success("Order diarahkan ke dokter jaga");
+      toast.success("Order diarahkan ke dokter");
       onSaved?.();
     } catch (err) {
-      toast.error(err?.message || "Gagal mengarahkan ke dokter jaga");
+      toast.error(err?.message || "Gagal mengarahkan ke dokter");
     } finally {
       setProses("");
     }
@@ -130,7 +130,7 @@ export function KlarifikasiPengantarPanel({ order, boleh, onSaved }) {
                   disabled={proses !== ""}
                 >
                   {proses === "konsul" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                  Arahkan ke dokter jaga
+                  Arahkan ke dokter
                 </Button>
               ) : null}
             </div>

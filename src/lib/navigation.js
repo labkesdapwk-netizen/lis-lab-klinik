@@ -87,7 +87,7 @@ export const NAV_ITEMS = [
       canLihatKasir(u) ||
       ["analis", "validator", "pimpinan", "dokter"].includes(u?.lab_role),
   },
-  { to: "/konsul", label: "Konsul Dokter Jaga", icon: Stethoscope, visible: canKonsul },
+  { to: "/konsul", label: "Konsultasi Dokter", icon: Stethoscope, visible: canKonsul },
   { to: "/sampling", label: "Sampling", icon: Droplets, visible: canHandleSpecimen },
   {
     to: "/penerimaan",
