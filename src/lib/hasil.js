@@ -100,20 +100,38 @@ export function teksRujukan(baris) {
   if (!baris) return "";
   if (baris.teks_rujukan) return baris.teks_rujukan;
   const satuan = baris.satuan ? ` ${baris.satuan}` : "";
-  if (baris.nilai_bawah !== null && baris.nilai_bawah !== undefined && baris.nilai_atas !== null && baris.nilai_atas !== undefined) {
+  if (
+    baris.nilai_bawah !== null &&
+    baris.nilai_bawah !== undefined &&
+    baris.nilai_atas !== null &&
+    baris.nilai_atas !== undefined
+  ) {
     return `${baris.nilai_bawah} – ${baris.nilai_atas}${satuan}`;
   }
-  if (baris.nilai_bawah !== null && baris.nilai_bawah !== undefined) return `≥ ${baris.nilai_bawah}${satuan}`;
-  if (baris.nilai_atas !== null && baris.nilai_atas !== undefined) return `≤ ${baris.nilai_atas}${satuan}`;
+  if (baris.nilai_bawah !== null && baris.nilai_bawah !== undefined)
+    return `≥ ${baris.nilai_bawah}${satuan}`;
+  if (baris.nilai_atas !== null && baris.nilai_atas !== undefined)
+    return `≤ ${baris.nilai_atas}${satuan}`;
   return "";
 }
 
-const NEGATIF = ["negatif", "non reaktif", "non-reaktif", "tidak", "tidak ada", "normal", "jernih", "-"];
+const NEGATIF = [
+  "negatif",
+  "non reaktif",
+  "non-reaktif",
+  "tidak",
+  "tidak ada",
+  "normal",
+  "jernih",
+  "-",
+];
 const POSITIF = ["positif", "reaktif", "ya", "ada"];
 
 /** Peringkat nilai kualitatif agar "+" < "++" < "+++" dapat dibandingkan. */
 export function urutKualitatif(nilai) {
-  const t = String(nilai ?? "").trim().toLowerCase();
+  const t = String(nilai ?? "")
+    .trim()
+    .toLowerCase();
   if (!t) return null;
   if (NEGATIF.includes(t)) return 0;
   if (["trace", "tracer", "borderline", "samar"].includes(t)) return 0.5;
@@ -123,7 +141,14 @@ export function urutKualitatif(nilai) {
 }
 
 export function samaKualitatif(a, b) {
-  return String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+  return (
+    String(a ?? "")
+      .trim()
+      .toLowerCase() ===
+    String(b ?? "")
+      .trim()
+      .toLowerCase()
+  );
 }
 
 /**
@@ -149,10 +174,18 @@ export function hitungFlag({ test, angka, teks, rujukan, kritis } = {}) {
       }
     }
     if (rujukan) {
-      if (rujukan.nilai_bawah !== null && rujukan.nilai_bawah !== undefined && n < rujukan.nilai_bawah) {
+      if (
+        rujukan.nilai_bawah !== null &&
+        rujukan.nilai_bawah !== undefined &&
+        n < rujukan.nilai_bawah
+      ) {
         return { flag: "L", isKritis: false };
       }
-      if (rujukan.nilai_atas !== null && rujukan.nilai_atas !== undefined && n > rujukan.nilai_atas) {
+      if (
+        rujukan.nilai_atas !== null &&
+        rujukan.nilai_atas !== undefined &&
+        n > rujukan.nilai_atas
+      ) {
         return { flag: "H", isKritis: false };
       }
     }
@@ -251,6 +284,41 @@ export function teksLinearitas(test) {
     if (atas === null || atas === undefined) return "";
     return `≤ ${atas}${test.satuan ? ` ${test.satuan}` : ""}`;
   }
-  if (atas === null || atas === undefined) return `≥ ${bawah}${test.satuan ? ` ${test.satuan}` : ""}`;
+  if (atas === null || atas === undefined)
+    return `≥ ${bawah}${test.satuan ? ` ${test.satuan}` : ""}`;
   return `${bawah} – ${atas}${test.satuan ? ` ${test.satuan}` : ""}`;
+}
+/**
+ * Urutan baku item hasil (input, validasi, cetak): bagian dikelompokkan menurut urutan
+ * terkecil di dalamnya, lalu kolom "Urutan tampil" Master Pemeriksaan, lalu nama dengan
+ * angka alami (R1 → R2 → R3). Tes tanpa urutan ditaruh setelah yang berurutan.
+ */
+export function urutkanItemHasil(items = [], urutanDari = (it) => it.test?.urutan) {
+  const angka = (it) => {
+    const v = urutanDari(it);
+    const n = Number(v);
+    return v === null || v === undefined || v === "" || !Number.isFinite(n) ? Infinity : n;
+  };
+  const bagianDari = (it) => it.bagian || "Lain-lain";
+  const rank = new Map();
+  items.forEach((it) => {
+    const b = bagianDari(it);
+    const u = angka(it);
+    if (!rank.has(b) || u < rank.get(b)) rank.set(b, u);
+  });
+  const selisih = (x, y) => (x === y ? 0 : x < y ? -1 : 1);
+  return [...items].sort((a, b) => {
+    const ba = bagianDari(a);
+    const bb = bagianDari(b);
+    if (ba !== bb) {
+      return selisih(rank.get(ba), rank.get(bb)) || ba.localeCompare(bb, "id");
+    }
+    return (
+      selisih(angka(a), angka(b)) ||
+      String(a.test_nama || "").localeCompare(String(b.test_nama || ""), "id", {
+        numeric: true,
+        sensitivity: "base",
+      })
+    );
+  });
 }
