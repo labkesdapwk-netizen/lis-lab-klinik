@@ -135,6 +135,8 @@ import { pratinjauSelesaiKunjungan, selesaikanKunjungan } from "@/lib/satusehat-
 import { cekNikSatusehat } from "@/lib/satusehat-mpi.server";
 import { cariLoinc } from "@/lib/loinc.server";
 import { simpanLoincMassal, usulkanLoincMassal } from "@/lib/loinc-massal.server";
+import { pasangKatalogSks } from "@/lib/katalog-sks.server";
+import { muatPengaturanSks, simpanItemSks } from "@/lib/surat-sehat.server";
 import {
   cekDiagnosticReport,
   perbaruiDiagnosticReport,
@@ -299,6 +301,35 @@ export const simpanLoincMassalFn = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => simpanLoincMassal(context.getBase44(), data));
+
+/** Pasang katalog pemeriksaan fisik + Paket Surat Keterangan Sehat (tes yang ada tidak ditimpa). */
+export const pasangKatalogSksFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => pasangKatalogSks(context.getBase44()));
+
+/** Pengaturan surat sehat (dokter/admin/mutu): pemeriksaan fisik & isi Paket SKS. */
+export const muatPengaturanSksFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => muatPengaturanSks(context.getBase44()));
+
+export const simpanItemSksFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      id: z.string().max(64).optional(),
+      nama: z.string().min(1).max(120),
+      tipe_hasil: z.enum(["numerik", "kualitatif"]),
+      satuan: z.string().max(30).optional(),
+      metode: z.string().max(80).optional(),
+      opsi_hasil: z.array(z.string().max(80)).max(20).optional(),
+      nilai_bawaan: z.string().max(120).optional(),
+      nilai_normal_teks: z.string().max(120).optional(),
+      urutan: z.number().int().min(0).max(100000).nullable().optional(),
+      dapat_dipesan: z.boolean().optional(),
+      di_paket: z.boolean().optional(),
+    })
+  )
+  .handler(async ({ data, context }) => simpanItemSks(context.getBase44(), data));
 
 /** Cek NIK 16 digit ke Master Patient Index SATUSEHAT (baca saja, cache 10 menit). */
 export const cekNikSatusehatFn = createServerFn({ method: "POST" })
