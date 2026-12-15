@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authed/pcare-antrian")({
     bulan: s.bulan ? Number(s.bulan) : undefined,
     tahun: s.tahun ? Number(s.tahun) : undefined,
   }),
-  head: () => ({ meta: [{ title: "Antrian Bridging PCare · LIS Labkes Purwakarta" }] }),
+  head: () => ({ meta: [{ title: "Antrean Kirim PCare · LIS Labkes Purwakarta" }] }),
 });
 
 const BULAN = [
@@ -145,7 +145,7 @@ function AntrianPcarePage() {
   if (!boleh) {
     return (
       <div className="mx-auto max-w-xl rounded-lg border border-border bg-card p-6 text-center">
-        <p className="font-semibold">Antrian bridging PCare hanya tersedia untuk admin dan kasir.</p>
+        <p className="font-semibold">Antrean kirim PCare hanya tersedia untuk admin dan kasir.</p>
       </div>
     );
   }
@@ -164,7 +164,7 @@ function AntrianPcarePage() {
   return (
     <div className="space-y-3">
       <PageHeader
-        title="Antrian Bridging PCare"
+        title="Antrean Kirim PCare"
         description="Kirim pelayanan laboratorium BPJS ke PCare setelah hasil divalidasi"
         actions={
           <Button

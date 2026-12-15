@@ -20,7 +20,7 @@ import { buatKolektifFn } from "@/lib/server-fns";
 export const Route = createFileRoute("/_authed/kolektif/")({
   component: KolektifPage,
   head: () => ({
-    meta: [{ title: "MCU / Pemeriksaan Kolektif · LIS Labkes Purwakarta" }],
+    meta: [{ title: "MCU & Kolektif Instansi · LIS Labkes Purwakarta" }],
   }),
 });
 
@@ -181,7 +181,7 @@ function KolektifPage() {
   if (!boleh) {
     return (
       <div>
-        <PageHeader title="MCU / Pemeriksaan Kolektif" />
+        <PageHeader title="MCU & Kolektif Instansi" />
         <p className="rounded border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
           Peran Anda tidak memiliki akses ke halaman ini.
         </p>
@@ -192,7 +192,7 @@ function KolektifPage() {
   return (
     <div className="space-y-3">
       <PageHeader
-        title="MCU / Pemeriksaan Kolektif"
+        title="MCU & Kolektif Instansi"
         description="Pemeriksaan banyak peserta dari satu instansi: impor daftar peserta, order dibuat otomatis, tagihan ke instansi, dan surat semua peserta dalam satu PDF."
         actions={
           bolehBuat && !formBuka ? (

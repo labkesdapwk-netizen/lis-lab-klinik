@@ -20,7 +20,7 @@ import { simpanData } from "@/lib/server-fns";
 
 export const Route = createFileRoute("/_authed/staff/$staffId")({
   component: KartuStaffPage,
-  head: () => ({ meta: [{ title: "Kartu Staff · LIS Labkes Purwakarta" }] }),
+  head: () => ({ meta: [{ title: "Kartu Pegawai · LIS Labkes Purwakarta" }] }),
 });
 
 const PENDIDIKAN = [

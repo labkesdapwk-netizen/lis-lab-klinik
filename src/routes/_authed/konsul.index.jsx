@@ -95,7 +95,7 @@ function KonsulPage() {
     <div>
       <PageHeader
         title="Konsul Dokter Jaga"
-        description="Antrean order tanpa surat pengantar · urut waktu daftar (terlama di atas)"
+        description="Antrean pasien tanpa surat pengantar · urut waktu daftar (terlama di atas)"
       />
 
       <DataTable

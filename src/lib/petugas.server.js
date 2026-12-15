@@ -1,5 +1,5 @@
 // Petugas aktif untuk akun bersama (satu akun login per komputer, mis. sampling@...).
-// Petugas memilih namanya dari Data Staff lalu memasukkan PIN; server memberi token bertanda
+// Petugas memilih namanya dari Data Pegawai lalu memasukkan PIN; server memberi token bertanda
 // tangan yang dikirim browser di setiap panggilan, sehingga auth.me() memuat `petugas` dan
 // semua penulisan tercatat atas nama orang tersebut (lihat lis-platform/core: bacaPetugas).
 import { cocokPin, hashPin, tandaPetugas } from "lis-platform/core";
@@ -55,7 +55,7 @@ export async function masukPetugas(base44, { staff_id, pin }) {
   const staff = await svc.entities.Staff.get(staff_id).catch(() => null);
   if (!staff || staff.is_deleted) throw galat("Petugas tidak ditemukan.", 404);
   const rec = await pinStaf(svc, staff_id);
-  if (!rec) throw galat("Petugas ini belum punya PIN. Minta admin mengaturnya di Data Staff.");
+  if (!rec) throw galat("Petugas ini belum punya PIN. Minta admin mengaturnya di Data Pegawai.");
   const sekarang = Date.now();
   if (rec.kunci_sampai && new Date(rec.kunci_sampai).getTime() > sekarang) {
     const sisa = Math.ceil((new Date(rec.kunci_sampai).getTime() - sekarang) / 60000);

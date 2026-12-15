@@ -14,7 +14,7 @@ import { formatTanggal, statusMasaBerlaku } from "@/lib/format";
 
 export const Route = createFileRoute("/_authed/staff/")({
   component: StaffPage,
-  head: () => ({ meta: [{ title: "Data Staff · LIS Labkes Purwakarta" }] }),
+  head: () => ({ meta: [{ title: "Data Pegawai · LIS Labkes Purwakarta" }] }),
 });
 
 function perluPerhatian(s) {
@@ -176,7 +176,7 @@ function StaffPage() {
   return (
     <div>
       <PageHeader
-        title="Data Staff"
+        title="Data Pegawai"
         description="Tenaga kesehatan, STR/SIP, dan kewenangan · klik nama untuk kartu staff"
         actions={
           bolehSatusehat || boleh ? (
@@ -192,7 +192,7 @@ function StaffPage() {
                   }}
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Tambah staff
+                  Tambah pegawai
                 </Button>
               ) : null}
             </div>
@@ -201,7 +201,7 @@ function StaffPage() {
       />
 
       <DataTable
-        title="Daftar staff"
+        title="Daftar pegawai"
         meta={`${rows.length} staf terdaftar · ${perlu} perlu perhatian`}
         filters={[
           { key: "all", label: "Semua", count: rows.length },
@@ -218,7 +218,7 @@ function StaffPage() {
         loading={loading}
         rowWarning={perluPerhatian}
         exportName="data-staff"
-        emptyTitle="Belum ada data staff"
+        emptyTitle="Belum ada data pegawai"
         emptyText="Tambahkan tenaga kesehatan beserta nomor dan masa berlaku STR/SIP."
       />
 

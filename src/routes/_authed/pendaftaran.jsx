@@ -40,7 +40,7 @@ import { canCekPcare, canRegister } from "@/lib/roles";
 
 export const Route = createFileRoute("/_authed/pendaftaran")({
   component: PendaftaranPage,
-  head: () => ({ meta: [{ title: "Pendaftaran & Order · LIS Labkes Purwakarta" }] }),
+  head: () => ({ meta: [{ title: "Pendaftaran Pasien · LIS Labkes Purwakarta" }] }),
 });
 
 const KLINIS_KOSONG = {
@@ -708,7 +708,7 @@ function PendaftaranPage() {
       });
       toast.success(
         konsul
-          ? `Order ${res.no_lab} masuk antrean konsul dokter jaga`
+          ? `Pasien terdaftar (${res.no_lab}), masuk antrean konsul dokter jaga`
           : `Order ${res.no_lab} tersimpan`
       );
       if (res?.pcare?.pesan) {
@@ -730,7 +730,7 @@ function PendaftaranPage() {
   if (!boleh) {
     return (
       <div>
-        <PageHeader title="Pendaftaran & Order" />
+        <PageHeader title="Pendaftaran Pasien" />
         <p className="rounded border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
           Halaman ini hanya untuk petugas pendaftaran dan admin laboratorium.
         </p>
@@ -741,7 +741,7 @@ function PendaftaranPage() {
   return (
     <div>
       <PageHeader
-        title="Pendaftaran & Order"
+        title="Pendaftaran Pasien"
         description="Formulir permintaan pemeriksaan (MI 2) · cari pasien, isi data klinis, pilih pemeriksaan"
       />
 

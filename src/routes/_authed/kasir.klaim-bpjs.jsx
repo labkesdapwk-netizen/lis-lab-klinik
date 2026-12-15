@@ -310,7 +310,7 @@ function KlaimBpjsPage() {
               search={{ bulan, tahun }}
               className="underline underline-offset-2"
             >
-              Buka Antrian Bridging PCare
+              Buka Antrean Kirim PCare
             </Link>
           </span>
         </div>
