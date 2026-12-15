@@ -65,12 +65,27 @@
       "title": "Sumber permintaan",
       "enum": [
         "pengantar_luar",
-        "konsul_dokter_jaga"
+        "konsul_dokter_jaga",
+        "aps"
       ],
       "enumColors": [
         "blue",
-        "purple"
+        "purple",
+        "yellow"
       ]
+    },
+    "aps_pernyataan": {
+      "type": "boolean",
+      "title": "APS: pasien menyatakan meminta pemeriksaan sendiri"
+    },
+    "aps_pernyataan_waktu": {
+      "type": "string",
+      "format": "date-time",
+      "title": "APS: waktu pernyataan dicatat"
+    },
+    "aps_pernyataan_oleh": {
+      "type": "string",
+      "title": "APS: petugas yang mencatat pernyataan"
     },
     "penjamin": {
       "type": "string",

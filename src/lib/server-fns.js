@@ -322,7 +322,8 @@ const DataOrder = z.object({
   status_perkawinan: z
     .enum(["belum_kawin", "kawin", "cerai_hidup", "cerai_mati", ""])
     .optional(),
-  sumber_permintaan: z.enum(["pengantar_luar", "konsul_dokter_jaga"]),
+  sumber_permintaan: z.enum(["pengantar_luar", "konsul_dokter_jaga", "aps"]),
+  aps_pernyataan: z.boolean().optional(),
   penjamin: z.enum(["umum", "bpjs", "fktp_mitra"]).optional(),
   fktp_mitra_id: z.string().max(80).optional(),
   fktp_mitra_nama: z.string().max(200).optional(),

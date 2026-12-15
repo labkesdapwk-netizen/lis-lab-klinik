@@ -37,6 +37,7 @@ export function OrderSummary({
   }, [tes]);
 
   const konsul = form.sumber_permintaan === "konsul_dokter_jaga";
+  const aps = form.sumber_permintaan === "aps";
   const bpjs = form.penjamin === "bpjs";
 
   /** Total tarif BPJS non kapitasi dari seluruh tes terpilih. */
@@ -91,10 +92,16 @@ export function OrderSummary({
           <p className="truncate font-semibold">
             {konsul
               ? "Konsul dokter jaga"
-              : form.dokter_pengirim || form.nama_faskes_perujuk || "—"}
+              : aps
+                ? "Atas permintaan sendiri (APS)"
+                : form.dokter_pengirim || form.nama_faskes_perujuk || "—"}
           </p>
           <p className="tnum truncate text-muted-foreground">
-            {konsul ? "Pemeriksaan ditentukan dokter jaga" : form.pengirim_telp || "—"}
+            {konsul
+              ? "Pemeriksaan ditentukan dokter jaga"
+              : aps
+                ? "Tanpa dokter pengirim"
+                : form.pengirim_telp || "—"}
           </p>
         </div>
         <div className="col-span-2">

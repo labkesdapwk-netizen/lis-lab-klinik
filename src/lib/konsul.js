@@ -14,7 +14,20 @@ export const SUMBER_PERMINTAAN = [
     tone: "purple",
     penuh: "Tanpa surat pengantar — pemeriksaan ditentukan dokter jaga",
   },
+  {
+    value: "aps",
+    label: "APS",
+    tone: "yellow",
+    penuh: "Atas permintaan sendiri — pasien memilih pemeriksaan tanpa dokter",
+  },
 ];
+
+/** Nama peminta yang dicatat & dicetak untuk order APS (tidak ada dokter pengirim). */
+export const PENGIRIM_APS = "Atas permintaan sendiri (APS)";
+
+/** Catatan wajib pada lembar hasil order APS. */
+export const CATATAN_APS =
+  "Pemeriksaan atas permintaan sendiri (APS), tanpa permintaan dokter. Konsultasikan hasil pemeriksaan dengan dokter.";
 
 export const ASAL_PERUJUK = [
   { value: "puskesmas", label: "Puskesmas" },
