@@ -6,6 +6,26 @@ import { Input } from "@/components/common/Field";
 import { Button } from "@/components/ui/button";
 import { daftarAktif } from "@/lib/lab-api";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/AuthContext";
+import { infoTabung, perluPuasa, urutOrderOfDraw } from "@/lib/order-of-draw";
+import { PilihanTampilan, gayaBesar, useTampilan } from "@/components/common/PilihanTampilan";
+
+/** Bulatan warna tutup tabung + jenis spesimen, urut order of draw. */
+function ChipTabung({ jenis }) {
+  const t = infoTabung(jenis);
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-1.5 py-px text-[11px]"
+      title={t.warna ? `Tutup ${t.warna}` : "Wadah non-darah"}
+    >
+      <span
+        className="h-2.5 w-2.5 shrink-0 rounded-full border border-black/10"
+        style={{ background: t.hex || "#e2e8f0" }}
+      />
+      {jenis}
+    </span>
+  );
+}
 
 /** Status order yang mungkin masih punya spesimen menunggu sampling. */
 const STATUS_ANTRE = ["terdaftar", "menunggu_bayar", "sampling", "perlu_sampel_ulang"];
@@ -77,6 +97,8 @@ function lamaTunggu(iso, sekarang) {
  * (sama seperti memindai barcode). Disegarkan otomatis tiap 30 detik.
  */
 export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimuat }) {
+  const { user } = useAuth();
+  const [tampilan, ubahTampilan] = useTampilan("antrean-sampling", user);
   const [baris, setBaris] = useState([]);
   const [memuat, setMemuat] = useState(true);
   const [cari, setCari] = useState("");
@@ -107,11 +129,29 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimu
         if (!per.has(s.order_id)) per.set(s.order_id, []);
         per.get(s.order_id).push(s);
       }
+      // Nama pemeriksaan ditampilkan langsung di antrean (petugas bersarung tangan tidak perlu klik).
+      const idAntre = [...per.keys()];
+      const items = idAntre.length
+        ? await daftarAktif(
+            "OrderItem",
+            { order_id: { $in: idAntre } },
+            { sort: "created_date", limit: 3000 }
+          ).catch(() => [])
+        : [];
+      const tesPer = new Map();
+      for (const it of items) {
+        if (!tesPer.has(it.order_id)) tesPer.set(it.order_id, []);
+        tesPer.get(it.order_id).push(it);
+      }
       const hasil = kelompokPasien(
         orders
           // Pasien menolak tindakan → tidak tertahan di antrean sampling.
           .filter((o) => per.has(o.id) && !o.sampling_ditolak)
-          .map((o) => ({ order: o, spesimen: per.get(o.id) }))
+          .map((o) => ({
+            order: o,
+            spesimen: [...per.get(o.id)].sort(urutOrderOfDraw),
+            tes: tesPer.get(o.id) || [],
+          }))
           .sort(urutAntreSampling)
       );
       setBaris(hasil);
@@ -149,18 +189,21 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimu
       title={`Menunggu sampling · ${baris.length}`}
       description={
         baris.length
-          ? `${siap} siap diambil${baris.length > siap ? ` · ${baris.length - siap} belum bayar` : ""} — klik nama untuk membuka`
+          ? `${siap} siap diambil${baris.length > siap ? ` · ${baris.length - siap} belum bayar` : ""} — pemeriksaan & tabung tampil langsung; pindai barcode untuk membuka`
           : "Tidak ada pasien yang menunggu sampling"
       }
       actions={
-        <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={muat}>
-          {memuat ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <RefreshCw className="h-3.5 w-3.5" />
-          )}
-          Segarkan
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <PilihanTampilan nilai={tampilan} onUbah={ubahTampilan} rinci={false} />
+          <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={muat}>
+            {memuat ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5" />
+            )}
+            Segarkan
+          </Button>
+        </div>
       }
     >
       {baris.length > 5 ? (
@@ -183,7 +226,10 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimu
       ) : null}
 
       {tampil.length ? (
-        <ul className="divide-y divide-border rounded border border-border">
+        <ul
+          className="divide-y divide-border rounded border border-border"
+          style={gayaBesar(tampilan.besar)}
+        >
           <li
             aria-hidden="true"
             className="hidden grid-cols-[minmax(0,1fr)_170px_110px_150px] gap-x-3 bg-muted/50 px-3 py-1 text-[10.5px] font-bold uppercase tracking-wide text-muted-foreground sm:grid"
@@ -193,7 +239,9 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimu
             <span>Daftar · lama tunggu</span>
             <span className="text-right">Status</span>
           </li>
-          {tampil.map(({ order: o, spesimen, jumlahPasien }, idx) => {
+          {tampil.map(({ order: o, spesimen, tes, jumlahPasien }, idx) => {
+            const namaTes = tes.map((t) => t.test_nama).filter(Boolean);
+            const puasa = perluPuasa(namaTes);
             const bayar = sudahBayar(o);
             const menit = menitTunggu(o.created_date, sekarang);
             const lebihSehari = menit > 24 * 60;
@@ -227,11 +275,10 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimu
                       {o.no_rm || "—"} · {o.no_lab || "—"}
                     </span>
                   </span>
-                  <span className="text-[12px]">
-                    {spesimen.length} tabung
-                    <span className="block text-[11px] text-muted-foreground">
-                      {[...new Set(spesimen.map((s) => s.jenis_spesimen))].join(", ")}
-                    </span>
+                  <span className="flex flex-wrap gap-1 text-[12px]">
+                    {spesimen.map((s) => (
+                      <ChipTabung key={s.id} jenis={s.jenis_spesimen} />
+                    ))}
                   </span>
                   <span className="tnum text-[12px]">
                     {jamMenit(o.created_date)}
@@ -254,7 +301,18 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimu
                     {o.status === "perlu_sampel_ulang" ? (
                       <StatusBadge tone="orange">Sampel ulang</StatusBadge>
                     ) : null}
+                    {puasa ? (
+                      <span title="Ada pemeriksaan yang memerlukan puasa — tanyakan ke pasien">
+                        <StatusBadge tone="yellow">Cek puasa</StatusBadge>
+                      </span>
+                    ) : null}
                   </span>
+                  {namaTes.length ? (
+                    <span className="col-span-2 text-[12px] leading-snug text-slate-700 sm:col-span-4">
+                      <b className="text-slate-500">Pemeriksaan ({namaTes.length}):</b>{" "}
+                      {namaTes.join(", ")}
+                    </span>
+                  ) : null}
                 </button>
               </li>
             );
