@@ -6,12 +6,13 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { Input } from "@/components/common/Field";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
-import { canKasir, canLihatKasir } from "@/lib/roles";
+import { canKasir, canLihatKasir, isAdmin } from "@/lib/roles";
 import { daftarAktif } from "@/lib/lab-api";
 import { formatTanggalWaktu } from "@/lib/format";
 import { metaOrder } from "@/lib/order-meta";
 import { metaSumber } from "@/lib/konsul";
 import { metaBayar } from "@/lib/kasir";
+import { PanelQrisMasuk } from "@/components/kasir/PanelQrisMasuk";
 
 export const Route = createFileRoute("/_authed/kasir/")({
   component: KasirPage,
@@ -31,23 +32,24 @@ function KasirPage() {
     setLoading(true);
     try {
       const kata = q.trim();
-      const data = kata.length >= 2
-        ? await daftarAktif(
-            "Order",
-            {
-              $or: [
-                { no_lab: { $regex: kata } },
-                { nama_pasien: { $regex: kata } },
-                { no_rm: { $regex: kata } },
-              ],
-            },
-            { sort: "-tgl_permintaan", limit: 100 }
-          )
-        : await daftarAktif(
-            "Order",
-            { status: "menunggu_bayar" },
-            { sort: "-tgl_permintaan", limit: 300 }
-          );
+      const data =
+        kata.length >= 2
+          ? await daftarAktif(
+              "Order",
+              {
+                $or: [
+                  { no_lab: { $regex: kata } },
+                  { nama_pasien: { $regex: kata } },
+                  { no_rm: { $regex: kata } },
+                ],
+              },
+              { sort: "-tgl_permintaan", limit: 100 }
+            )
+          : await daftarAktif(
+              "Order",
+              { status: "menunggu_bayar" },
+              { sort: "-tgl_permintaan", limit: 300 }
+            );
       setRows(data);
     } finally {
       setLoading(false);
@@ -59,10 +61,7 @@ function KasirPage() {
     return () => clearTimeout(t);
   }, [muat]);
 
-  const antrean = useMemo(
-    () => rows.filter((r) => r.status === "menunggu_bayar"),
-    [rows]
-  );
+  const antrean = useMemo(() => rows.filter((r) => r.status === "menunggu_bayar"), [rows]);
 
   if (!boleh) {
     return (
@@ -91,6 +90,8 @@ function KasirPage() {
           </div>
         }
       />
+
+      <PanelQrisMasuk admin={isAdmin(user)} />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-full max-w-sm">
@@ -154,7 +155,11 @@ function KasirPage() {
                       <StatusBadge tone={bayar.tone}>{bayar.label}</StatusBadge>
                     </td>
                     <td className="px-3 py-2 text-right">
-                      <Button asChild size="sm" variant={o.status === "menunggu_bayar" ? "default" : "outline"}>
+                      <Button
+                        asChild
+                        size="sm"
+                        variant={o.status === "menunggu_bayar" ? "default" : "outline"}
+                      >
                         <Link to="/kasir/$orderId" params={{ orderId: o.id }}>
                           <Wallet className="h-3.5 w-3.5" /> {transaksi ? "Tagihan" : "Lihat"}
                         </Link>

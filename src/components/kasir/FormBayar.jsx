@@ -23,6 +23,7 @@ import {
 import { rupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { base44 } from "@/api/base44Client";
+import { PilihQrisMasuk } from "@/components/kasir/PanelQrisMasuk";
 
 /** "220.000" → 220000 (hanya angka). */
 function keAngka(teks) {
@@ -256,6 +257,9 @@ export function FormBayar({ data, busy, onSimpan, kasirNama = "" }) {
           >
             <Input autoFocus value={referensi} onChange={(e) => setReferensi(e.target.value)} />
           </Field>
+          {metode === "qris" ? (
+            <PilihQrisMasuk total={total} nilai={referensi} onPilih={setReferensi} />
+          ) : null}
         </div>
       ) : null}
 

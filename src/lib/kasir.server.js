@@ -36,8 +36,7 @@ function identitasKasir(staff, user) {
 
 async function perluKasir(base44) {
   const me = await base44.auth.me();
-  const boleh =
-    me?.role === "admin" || me?.lab_role === "admin" || me?.lab_role === "kasir";
+  const boleh = me?.role === "admin" || me?.lab_role === "admin" || me?.lab_role === "kasir";
   if (!boleh) {
     throw Object.assign(
       new Error("Hanya kasir dan admin yang dapat melakukan transaksi pembayaran."),
@@ -50,8 +49,7 @@ async function perluKasir(base44) {
 async function perluLihatKasir(base44) {
   const me = await base44.auth.me();
   const boleh =
-    me?.role === "admin" ||
-    ["admin", "kasir", "pimpinan", "mutu"].includes(me?.lab_role);
+    me?.role === "admin" || ["admin", "kasir", "pimpinan", "mutu"].includes(me?.lab_role);
   if (!boleh) {
     throw Object.assign(new Error("Anda tidak berwenang melihat data kasir."), { status: 403 });
   }
@@ -94,7 +92,9 @@ async function itemBelumDitagih(svc, order_id) {
       { limit: 200 }
     )
   );
-  const sudah = new Set(bayar.flatMap((p) => (Array.isArray(p.order_item_ids) ? p.order_item_ids : [])));
+  const sudah = new Set(
+    bayar.flatMap((p) => (Array.isArray(p.order_item_ids) ? p.order_item_ids : []))
+  );
   return items.filter((i) => !sudah.has(i.id));
 }
 
@@ -165,10 +165,7 @@ async function cakupanFktp(svc, order) {
 async function nomorKwitansi(svc) {
   const bulan = tanggalJakarta(new Date()).slice(0, 7).replace("-", "");
   const ada = daftar(
-    await svc.entities.Payment.filter(
-      { no_kwitansi: { $regex: `^KW/${bulan}/` } },
-      { limit: 500 }
-    )
+    await svc.entities.Payment.filter({ no_kwitansi: { $regex: `^KW/${bulan}/` } }, { limit: 500 })
   );
   return `KW/${bulan}/${String(ada.length + 1).padStart(4, "0")}`;
 }
@@ -198,10 +195,7 @@ export async function muatKasir(base44, { order_id }) {
       { aktif: true, is_deleted: { $ne: true } },
       { sort: "nama", limit: 200 }
     ),
-    svc.entities.Setting.filter(
-      { kunci: "laboratorium", is_deleted: { $ne: true } },
-      { limit: 1 }
-    ),
+    svc.entities.Setting.filter({ kunci: "laboratorium", is_deleted: { $ne: true } }, { limit: 1 }),
   ]);
 
   // Kwitansi lama bisa menyimpan email sebagai nama kasir / belum ada NIP: lengkapi dari Staff.
@@ -241,6 +235,39 @@ export async function muatKasir(base44, { order_id }) {
     instansi: daftar(instansi),
     setting: daftar(setting)[0] || null,
   };
+}
+
+const rp = (n) => `Rp ${angka(n).toLocaleString("id-ID")}`;
+
+/**
+ * RRN QRIS hanya boleh dipakai satu pembayaran aktif. Bila RRN tercatat dari notifikasi email
+ * bank (QrisMasuk), nominalnya harus sama dengan tagihan.
+ */
+async function cekRrnQris(svc, referensi, total) {
+  const rrn = String(referensi || "").replace(/\s/g, "");
+  const dipakai = daftar(
+    await svc.entities.Payment.filter(
+      {
+        metode: "qris",
+        no_referensi: rrn,
+        status: { $ne: "dibatalkan" },
+        is_deleted: { $ne: true },
+      },
+      { limit: 1 }
+    )
+  );
+  if (dipakai.length) {
+    throw new Error(
+      `RRN ${rrn} sudah dipakai pada kwitansi ${dipakai[0].no_kwitansi || "lain"} (${dipakai[0].no_lab || "-"}).`
+    );
+  }
+  const masuk = daftar(await svc.entities.QrisMasuk.filter({ rrn }, { limit: 1 }))[0] || null;
+  if (masuk && angka(masuk.nominal) !== angka(total)) {
+    throw new Error(
+      `Nominal QRIS RRN ${rrn} ${rp(masuk.nominal)} tidak sama dengan tagihan ${rp(total)}. Periksa kembali transaksi yang dipilih.`
+    );
+  }
+  return { rrn, masuk };
 }
 
 /** Simpan pembayaran satu tagihan order. */
@@ -291,6 +318,7 @@ export async function simpanPembayaran(base44, data) {
   let alasanNama = "";
   let instansiNama = "";
   let instansiPks = "";
+  let qris = null;
 
   if (!barisPasien.length) {
     // Semua tes ditanggung FKTP: tidak ada pembayaran pasien.
@@ -313,6 +341,10 @@ export async function simpanPembayaran(base44, data) {
       }
       if (metode === "transfer" && !String(data.bukti_bayar || "").trim()) {
         throw new Error("Bukti transfer wajib diunggah.");
+      }
+      if (metode === "qris") {
+        qris = await cekRrnQris(svc, referensi, total);
+        referensi = qris.rrn;
       }
       diterima = total;
       kembalian = 0;
@@ -418,8 +450,7 @@ export async function simpanPembayaran(base44, data) {
         no_kwitansi,
         token_verifikasi: tokenAcak(),
         status,
-        alasan_pembebasan_id:
-          data.jenis_bayar === "dibebaskan" ? data.alasan_pembebasan_id : "",
+        alasan_pembebasan_id: data.jenis_bayar === "dibebaskan" ? data.alasan_pembebasan_id : "",
         alasan_pembebasan_nama: alasanNama,
         keterangan_bebas:
           data.jenis_bayar === "dibebaskan" ? String(data.keterangan_bebas || "").trim() : "",
@@ -431,6 +462,13 @@ export async function simpanPembayaran(base44, data) {
       },
     });
     hasil.push({ id, no_kwitansi, status, total });
+    if (qris?.masuk) {
+      await svc.entities.QrisMasuk.update(qris.masuk.id, {
+        dipakai_payment_id: id,
+        dipakai_no_kwitansi: no_kwitansi,
+        dipakai_no_lab: order.no_lab || "",
+      });
+    }
   }
 
   // Status bayar order mengikuti bagian pasien; bila semua ditanggung FKTP → ditagihkan.
@@ -465,7 +503,8 @@ export async function catatCetakKwitansi(base44, { payment_id, ukuran }) {
   const me = await perluLihatKasir(base44);
   const svc = base44.asServiceRole;
   const p = await svc.entities.Payment.get(payment_id).catch(() => null);
-  if (!p || p.is_deleted) throw Object.assign(new Error("Pembayaran tidak ditemukan"), { status: 404 });
+  if (!p || p.is_deleted)
+    throw Object.assign(new Error("Pembayaran tidak ditemukan"), { status: 404 });
 
   const pegawai = (await petaStaff(svc, [me.email]))[me.email];
   const { kasir_nama: namaPencetak } = identitasKasir(pegawai, me);
@@ -529,7 +568,8 @@ export async function ajukanPembatalan(base44, { payment_id, alasan, refund }) {
   const svc = base44.asServiceRole;
   const p = await svc.entities.Payment.get(payment_id);
   if (p.status === "dibatalkan") throw new Error("Pembayaran sudah dibatalkan.");
-  if (p.batal_status === "diajukan") throw new Error("Pengajuan pembatalan masih menunggu persetujuan.");
+  if (p.batal_status === "diajukan")
+    throw new Error("Pengajuan pembatalan masih menunggu persetujuan.");
 
   const order = await svc.entities.Order.get(p.order_id).catch(() => null);
   const sampelSudah = ["sampling", "diterima", "diperiksa", "selesai", "diserahkan"].includes(
@@ -589,6 +629,20 @@ export async function setujuiPembatalan(base44, { payment_id, setuju }) {
     },
   });
 
+  if (setuju && p.metode === "qris" && p.no_referensi) {
+    // RRN bebas dipakai lagi (mis. kasir salah memilih order).
+    const masuk = daftar(
+      await svc.entities.QrisMasuk.filter({ dipakai_payment_id: p.id }, { limit: 5 })
+    );
+    for (const m of masuk) {
+      await svc.entities.QrisMasuk.update(m.id, {
+        dipakai_payment_id: "",
+        dipakai_no_kwitansi: "",
+        dipakai_no_lab: "",
+      });
+    }
+  }
+
   if (setuju) {
     const order = await svc.entities.Order.get(p.order_id).catch(() => null);
     if (order) {
@@ -619,6 +673,39 @@ export async function setujuiPembatalan(base44, { payment_id, setuju }) {
   }
 
   return { id: p.id, status: setuju ? "dibatalkan" : "ditolak" };
+}
+
+/** Notifikasi QRIS masuk (dari email bank) pada satu tanggal + status pembaca Gmail. */
+export async function daftarQrisMasuk(base44, { tanggal }) {
+  await perluLihatKasir(base44);
+  const svc = base44.asServiceRole;
+  const tgl = tanggal || tanggalJakarta(new Date());
+  const items = daftar(
+    await svc.entities.QrisMasuk.filter({ tanggal: tgl }, { sort: "-waktu_transaksi", limit: 300 })
+  ).map((q) => ({
+    id: q.id,
+    rrn: q.rrn,
+    nominal: q.nominal,
+    waktu_transaksi: q.waktu_transaksi,
+    customer_pan_akhir: q.customer_pan_akhir,
+    created_date: q.created_date,
+    dipakai_no_kwitansi: q.dipakai_no_kwitansi || "",
+    dipakai_no_lab: q.dipakai_no_lab || "",
+    dipakai: !!q.dipakai_payment_id,
+  }));
+  const st = globalThis.__lisQrisStatus || { aktif: false };
+  return {
+    tanggal: tgl,
+    items,
+    pembaca: {
+      aktif: !!st.aktif,
+      terhubung: !!st.terhubung,
+      akun: st.akun || "",
+      terakhir_cek: st.terakhir_cek || null,
+      galat: st.galat || "",
+      ditolak: (st.ditolak || []).slice(0, 5),
+    },
+  };
 }
 
 /** Rekap transaksi satu tanggal (opsional per kasir). */
@@ -788,7 +875,8 @@ export async function buatTagihanInstansi(base44, { instansi_id, periode }) {
     )
   );
   const belum = rows.filter((r) => !r.tagihan_instansi_id);
-  if (!belum.length) throw new Error("Tidak ada tagihan instansi yang belum ditagihkan pada periode ini.");
+  if (!belum.length)
+    throw new Error("Tidak ada tagihan instansi yang belum ditagihkan pada periode ini.");
 
   const nomorBulan = periode.replace("-", "");
   const ada = daftar(
@@ -845,8 +933,10 @@ export async function ubahTagihanInstansi(base44, data) {
     me,
     data: {
       status: data.status,
-      tanggal_kirim: data.status === "terkirim" ? data.tanggal_kirim || tanggalJakarta(new Date()) : undefined,
-      tanggal_bayar: data.status === "lunas" ? data.tanggal_bayar || tanggalJakarta(new Date()) : undefined,
+      tanggal_kirim:
+        data.status === "terkirim" ? data.tanggal_kirim || tanggalJakarta(new Date()) : undefined,
+      tanggal_bayar:
+        data.status === "lunas" ? data.tanggal_bayar || tanggalJakarta(new Date()) : undefined,
       metode: data.status === "lunas" ? data.metode || "" : undefined,
       no_referensi: data.status === "lunas" ? String(data.no_referensi || "").trim() : undefined,
     },

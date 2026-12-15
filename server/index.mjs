@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { serve } from "@hono/node-server";
 import { closeDb, mimeOf, openAppIcon } from "lis-platform/core";
 import { ensureInit, handlePlatform } from "lis-platform/http";
+import { mulaiPembacaQris } from "./qris-gmail.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const clientDir = path.join(root, "dist", "client");
@@ -77,6 +78,8 @@ async function handle(request, env) {
 }
 
 await ensureInit();
+// Notifikasi QRIS dari Gmail (hanya bila QRIS_GMAIL_* diisi di .env).
+mulaiPembacaQris();
 // overrideGlobalObjects: false — tanpa ini @hono/node-server mengganti Request/Response global dengan kelas
 // versinya sendiri; `Response.json()` lalu menghasilkan objek yang gagal `instanceof Response`, sehingga
 // TanStack menganggap route server (mis. /api/wilayah) tidak mengembalikan respons → 500.
