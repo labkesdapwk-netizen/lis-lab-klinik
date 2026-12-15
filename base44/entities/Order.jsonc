@@ -336,6 +336,10 @@
       "type": "string",
       "title": "Info tambahan"
     },
+    "elabkesda_id": {
+      "type": "string",
+      "title": "ID laboratorium e-Labkesda (order hasil impor otomatis)"
+    },
     "kolektif_id": {
       "type": "string",
       "title": "ID pemeriksaan kolektif (MCU)"

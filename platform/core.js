@@ -25,6 +25,9 @@ export const config = {
   // Integrasi mesin (bridge alat lab) lewat /api/entities: kunci API tetap + akun LIS yang dipakai.
   get bridgeApiKey() { return env("BRIDGE_API_KEY", ""); },
   get bridgeUserEmail() { return env("BRIDGE_USER_EMAIL", ""); },
+  // Impor order dari e-Labkesda (userscript di browser petugas) lewat /api/impor-elabkesda.
+  get imporElabkesdaKey() { return env("IMPOR_ELABKESDA_KEY", ""); },
+  get imporElabkesdaEmail() { return env("IMPOR_ELABKESDA_EMAIL", ""); },
 };
 
 export class PlatformError extends Error {
@@ -534,6 +537,27 @@ export async function userFromApiKey(request, ip = "") {
   }
   const user = await findUserByEmail(email);
   if (!user || user.disabled) throw new PlatformError("Akun bridge tidak ditemukan atau nonaktif", 403);
+  return user;
+}
+
+/**
+ * Pengguna untuk impor order e-Labkesda: kunci tetap IMPOR_ELABKESDA_KEY (header
+ * `Authorization: Bearer <kunci>`) dipetakan ke akun IMPOR_ELABKESDA_EMAIL (peran Pendaftaran).
+ * null bila fitur tidak aktif; 401 bila kunci salah.
+ */
+export async function userFromImporKey(request, ip = "") {
+  const key = config.imporElabkesdaKey;
+  const email = config.imporElabkesdaEmail;
+  if (!key || !email) return null;
+  if (key.length < 32) throw new Error("IMPOR_ELABKESDA_KEY minimal 32 karakter (buat dengan: openssl rand -hex 32)");
+  const given = tokenFromRequest(request) || "";
+  const digest = (s) => crypto.createHash("sha256").update(String(s)).digest();
+  if (!given || !crypto.timingSafeEqual(digest(given), digest(key))) {
+    throttle(`imporkey|${ip}`);
+    throw new PlatformError("Kunci impor tidak valid", 401);
+  }
+  const user = await findUserByEmail(email);
+  if (!user || user.disabled) throw new PlatformError("Akun impor e-Labkesda tidak ditemukan atau nonaktif", 403);
   return user;
 }
 
