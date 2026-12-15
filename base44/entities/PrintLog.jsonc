@@ -18,6 +18,12 @@
       "type": "string",
       "title": "Token verifikasi"
     },
+    "bahasa": {
+      "type": "string",
+      "title": "Bahasa lembar (id / en / dua)",
+      "enum": ["id", "en", "dua"],
+      "default": "id"
+    },
     "dicetak_oleh_email": {
       "type": "string",
       "title": "Dicetak oleh (email)"

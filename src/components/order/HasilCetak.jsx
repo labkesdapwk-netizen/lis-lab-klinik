@@ -6,6 +6,18 @@ import { formatTanggal, formatTanggalWaktu } from "@/lib/format";
 import { MEDIA_LAPOR } from "@/lib/hasil";
 import { namaBersapaan } from "@/lib/pasien";
 import { CATATAN_APS } from "@/lib/konsul";
+import {
+  bagianEn,
+  gabungDua,
+  mediaEn,
+  metodeEn,
+  pasangan,
+  namaTesEn,
+  nilaiBahasa,
+  spesimenEn,
+  teks,
+  usiaEn,
+} from "@/lib/bahasa-hasil";
 
 function Baris({ label, value, span }) {
   return (
@@ -25,8 +37,20 @@ function unik(list) {
   return [...new Set(list.filter((v) => v && v !== "—"))];
 }
 
-/** Lembar hasil laboratorium A4 siap cetak/unduh. */
-export function HasilCetak({ data, job }) {
+/** Lembar hasil laboratorium A4 siap cetak/unduh. `bahasa`: id | en | dua. */
+export function HasilCetak({ data, job, bahasa = "id" }) {
+  const T = (k) => teks(k, bahasa);
+  // Label kolom sempit: dua bahasa ditumpuk (Indonesia di atas, English miring di bawah).
+  const L = (k) => {
+    if (bahasa !== "dua") return T(k);
+    const [id, en] = pasangan(k);
+    return (
+      <>
+        {id}
+        {en && en !== id ? <span className="hc-en">{en}</span> : null}
+      </>
+    );
+  };
   const items = data?.items;
 
   const bagian = useMemo(() => {
@@ -82,18 +106,29 @@ export function HasilCetak({ data, job }) {
           </p>
           {setting?.alamat ? <p className="hc-kop-4">{setting.alamat}</p> : null}
           {setting?.telepon ? <p className="hc-kop-4">{setting.telepon}</p> : null}
+          {bahasa !== "id" && setting?.kop_en ? (
+            <p className="hc-kop-4" style={{ fontStyle: "italic" }}>
+              {setting.kop_en}
+            </p>
+          ) : null}
         </div>
       </header>
       <div className="hc-garis" />
 
-      <h1 className="hc-judul">HASIL PEMERIKSAAN LABORATORIUM</h1>
+      <h1 className="hc-judul">{T("judul")}</h1>
+      {bahasa === "en" ? (
+        <p style={{ margin: "-4px 0 6px", textAlign: "center", fontSize: 10, fontStyle: "italic" }}>
+          {T("versi_en")}
+        </p>
+      ) : null}
 
       <div className="hc-nolab">
         <span>
-          No. Laboratorium: <b>{order.no_lab}</b>
+          {T("no_laboratorium")}: <b>{order.no_lab}</b>
         </span>
         <span>
-          Cetak ke-{job?.versi_cetak ?? 1} · {formatTanggalWaktu(job?.waktu_cetak || new Date())}
+          {T("cetak_ke")}
+          {job?.versi_cetak ?? 1} · {formatTanggalWaktu(job?.waktu_cetak || new Date())}
         </span>
       </div>
 
@@ -101,37 +136,39 @@ export function HasilCetak({ data, job }) {
         <tbody>
           <tr>
             <Baris
-              label="Nama pasien"
+              label={L("nama_pasien")}
               value={namaBersapaan({
                 ...order,
                 status_perkawinan: patient?.status_perkawinan || order.status_perkawinan,
               })}
             />
-            <Baris label="No. Lab" value={order.no_lab} />
+            <Baris label={L("no_lab")} value={order.no_lab} />
           </tr>
           <tr>
-            <Baris label="No. RM" value={order.no_rm} />
+            <Baris label={L("no_rm")} value={order.no_rm} />
             <Baris
-              label="Tgl lahir / usia"
-              value={`${formatTanggal(order.tgl_lahir)} · ${order.usia_teks || "—"}`}
+              label={L("tgl_lahir")}
+              value={`${formatTanggal(order.tgl_lahir)} · ${
+                bahasa === "en" ? usiaEn(order.usia_teks) || "—" : order.usia_teks || "—"
+              }`}
             />
           </tr>
           <tr>
-            <Baris label="NIK" value={patient?.nik} />
+            <Baris label={L("nik")} value={patient?.nik} />
             <Baris
-              label="Jenis kelamin"
-              value={order.jenis_kelamin === "L" ? "Laki-laki" : "Perempuan"}
+              label={L("jenis_kelamin")}
+              value={T(order.jenis_kelamin === "L" ? "laki" : "perempuan")}
             />
           </tr>
           <tr>
-            <Baris label="Alamat" value={alamatTinggal(patient)} span={4} />
+            <Baris label={L("alamat")} value={alamatTinggal(patient)} span={4} />
           </tr>
           <tr>
             <Baris
-              label={order.sumber_permintaan === "aps" ? "Permintaan" : "Dokter pengirim"}
+              label={L(order.sumber_permintaan === "aps" ? "permintaan" : "dokter_pengirim")}
               value={order.pengirim_nama}
             />
-            <Baris label="Asal instansi" value={order.asal_ruang} />
+            <Baris label={L("asal_instansi")} value={order.asal_ruang} />
           </tr>
         </tbody>
       </table>
@@ -139,19 +176,21 @@ export function HasilCetak({ data, job }) {
       <table className="hc-hasil">
         <thead>
           <tr>
-            <th style={{ width: "30%" }}>Pemeriksaan</th>
-            <th style={{ width: "15%" }}>Hasil</th>
-            <th style={{ width: "10%" }}>Satuan</th>
-            <th style={{ width: "8%" }}>Flag</th>
-            <th style={{ width: "22%" }}>Nilai rujukan</th>
-            <th style={{ width: "15%" }}>Metode</th>
+            <th style={{ width: "30%" }}>{L("pemeriksaan")}</th>
+            <th style={{ width: "15%" }}>{L("hasil")}</th>
+            <th style={{ width: "10%" }}>{L("satuan")}</th>
+            <th style={{ width: "8%" }}>{L("flag")}</th>
+            <th style={{ width: "22%" }}>{L("rujukan")}</th>
+            <th style={{ width: "15%" }}>{L("metode")}</th>
           </tr>
         </thead>
         <tbody>
           {bagian.map(([namaBagian, daftar]) => (
             <Fragment key={namaBagian}>
               <tr className="hc-bagian">
-                <td colSpan={6}>{namaBagian.toUpperCase()}</td>
+                <td colSpan={6}>
+                  {gabungDua(namaBagian, bagianEn(namaBagian), bahasa).toUpperCase()}
+                </td>
               </tr>
               {daftar.map((it) => {
                 const h = it.hasil;
@@ -163,17 +202,21 @@ export function HasilCetak({ data, job }) {
                 return (
                   <tr key={it.id}>
                     <td>
-                      {it.test_nama}
+                      {bahasa === "en" ? namaTesEn(it) : it.test_nama}
+                      {bahasa === "dua" && namaTesEn(it) !== it.test_nama ? (
+                        <span className="hc-en">{namaTesEn(it)}</span>
+                      ) : null}
                       {h && h.versi > 1 ? (
                         <span className="hc-revisi">
-                          Revisi ke-{h.versi - 1}
+                          {T("revisi")}
+                          {h.versi - 1}
                           {rev?.alasan ? ` — ${rev.alasan}` : ""}
                         </span>
                       ) : null}
                     </td>
                     <td className="hc-angka">
                       <span className={h?.is_kritis ? "hc-kritis" : undefined}>
-                        {h?.nilai || "—"}
+                        {nilaiBahasa(h?.nilai, bahasa) || "—"}
                       </span>
                     </td>
                     <td>{h?.satuan || "—"}</td>
@@ -183,8 +226,8 @@ export function HasilCetak({ data, job }) {
                         {h?.is_kritis ? "*" : ""}
                       </span>
                     </td>
-                    <td>{h?.rujukan || "—"}</td>
-                    <td>{it.metode || "—"}</td>
+                    <td>{nilaiBahasa(h?.rujukan, bahasa) || "—"}</td>
+                    <td>{(bahasa === "id" ? it.metode : metodeEn(it.metode)) || "—"}</td>
                   </tr>
                 );
               })}
@@ -196,21 +239,30 @@ export function HasilCetak({ data, job }) {
       <div className="hc-info">
         <div>
           <p>
-            <b>Spesimen:</b> {spesimenUtama?.jenis_spesimen || "—"}
+            <b>{T("spesimen")}:</b>{" "}
+            {gabungDua(
+              spesimenUtama?.jenis_spesimen || "—",
+              spesimenEn(spesimenUtama?.jenis_spesimen || "—"),
+              bahasa
+            )}
           </p>
-          <p>Diambil: {formatTanggalWaktu(spesimenUtama?.waktu_ambil)}</p>
-          <p>Kondisi: {spesimenUtama?.kondisi === "tidak_baik" ? "Tidak baik" : "Baik"}</p>
+          <p>
+            {T("diambil")}: {formatTanggalWaktu(spesimenUtama?.waktu_ambil)}
+          </p>
+          <p>
+            {T("kondisi")}: {T(spesimenUtama?.kondisi === "tidak_baik" ? "tidak_baik" : "baik")}
+          </p>
         </div>
         <div>
           <p>
-            <b>Hasil divalidasi:</b> {formatTanggalWaktu(validasiTerakhir)}
+            <b>{T("divalidasi")}:</b> {formatTanggalWaktu(validasiTerakhir)}
           </p>
           <p>
-            <b>Laboratorium pemeriksa:</b>{" "}
+            <b>{T("lab_pemeriksa")}:</b>{" "}
             {setting?.kop_3 || "UPTD Laboratorium Kesehatan Kabupaten Purwakarta"}
           </p>
           <p>
-            <b>Laboratorium rujukan:</b> {labRujukan.length ? labRujukan.join(", ") : "—"}
+            <b>{T("lab_rujukan")}:</b> {labRujukan.length ? labRujukan.join(", ") : "—"}
           </p>
         </div>
       </div>
@@ -218,7 +270,7 @@ export function HasilCetak({ data, job }) {
       {order.sumber_permintaan === "aps" ? (
         <div className="hc-kotak">
           <p>
-            <b>Catatan:</b> {CATATAN_APS}
+            <b>{T("catatan")}:</b> {gabungDua(CATATAN_APS, T("catatan_aps"), bahasa)}
           </p>
         </div>
       ) : null}
@@ -229,53 +281,60 @@ export function HasilCetak({ data, job }) {
             .filter((i) => i.hasil?.catatan)
             .map((i) => (
               <p key={`c-${i.id}`}>
-                Catatan {i.test_nama}: {i.hasil.catatan}
+                {T("catatan")} {bahasa === "en" ? namaTesEn(i) : i.test_nama}: {i.hasil.catatan}
               </p>
             ))}
-          {laporan.map((l) => (
-            <p key={l.id}>
-              *) {l.test_nama} ({l.nilai}) = nilai kritis, sudah dilaporkan kepada {l.penerima_nama}
-              {l.penerima_jabatan ? ` (${l.penerima_jabatan})` : ""} pada{" "}
-              {formatTanggalWaktu(l.waktu_lapor)} via {labelMedia(l.media)}
-            </p>
-          ))}
+          {laporan.map((l) =>
+            bahasa === "en" ? (
+              <p key={l.id}>
+                *) {l.test_nama} ({l.nilai}) = critical value, reported to {l.penerima_nama}
+                {l.penerima_jabatan ? ` (${l.penerima_jabatan})` : ""} on{" "}
+                {formatTanggalWaktu(l.waktu_lapor)} via {mediaEn(l.media)}
+              </p>
+            ) : (
+              <p key={l.id}>
+                *) {l.test_nama} ({l.nilai}) = nilai kritis, sudah dilaporkan kepada{" "}
+                {l.penerima_nama}
+                {l.penerima_jabatan ? ` (${l.penerima_jabatan})` : ""} pada{" "}
+                {formatTanggalWaktu(l.waktu_lapor)} via {labelMedia(l.media)}
+              </p>
+            )
+          )}
         </div>
       ) : null}
 
       <div className="hc-ttd">
         <div>
-          <p>Pemeriksa</p>
+          <p>{L("pemeriksa")}</p>
           <p className="hc-ttd-nama">{pemeriksa.join(", ") || "—"}</p>
         </div>
         <div>
-          <p>Verifikator</p>
+          <p>{L("verifikator")}</p>
           <p className="hc-ttd-nama">{verifikator.join(", ") || "—"}</p>
         </div>
         <div>
-          <p>Validator</p>
+          <p>{L("validator")}</p>
           <p className="hc-ttd-nama">{validator.join(", ") || validatorNama.join(", ") || "—"}</p>
         </div>
       </div>
 
       <footer className="hc-foot">
         <div>
-          <p style={{ margin: 0, fontWeight: 700 }}>
-            Dokumen ini sah bila terverifikasi di sistem.
-          </p>
+          <p style={{ margin: 0, fontWeight: 700 }}>{T("sah")}</p>
           <p style={{ margin: 0 }}>
-            Pindai QR atau buka <b>/verifikasi/{job?.token || "—"}</b>
+            {T("pindai")} <b>/verifikasi/{job?.token || "—"}</b>
           </p>
           <p className="hc-token" style={{ margin: "2px 0 0" }}>
-            Kode: {job?.token || "—"}
+            {T("kode")}: {job?.token || "—"}
           </p>
           <p style={{ margin: 0, color: "#555" }}>
-            Dicetak oleh {job?.oleh || data.printTerakhir?.dicetak_oleh_email || "—"}
+            {T("dicetak_oleh")} {job?.oleh || data.printTerakhir?.dicetak_oleh_email || "—"}
           </p>
         </div>
         {tautan ? (
           <QrVerifikasi className="hc-qr" teks={tautan} alt="QR verifikasi dokumen" />
         ) : (
-          <div className="hc-qr-kosong">QR verifikasi</div>
+          <div className="hc-qr-kosong">{T("qr")}</div>
         )}
       </footer>
     </div>
