@@ -28,6 +28,7 @@ import {
   urutItem,
 } from "@/lib/worklist";
 import { cn } from "@/lib/utils";
+import { PilihanTampilan, gayaBesar, useTampilan } from "@/components/common/PilihanTampilan";
 
 export const Route = createFileRoute("/_authed/worklist")({
   component: WorklistPage,
@@ -114,6 +115,7 @@ function WorklistPage() {
   const [sekarang, setSekarang] = useState(() => Date.now());
   const [impor, setImpor] = useState(false);
   const [cetak, setCetak] = useState(null);
+  const [tampilan, ubahTampilan] = useTampilan("worklist", user);
 
   useEffect(() => {
     try {
@@ -303,6 +305,24 @@ function WorklistPage() {
                 .join(", ")}`
           )
           .join("\n");
+        if (tampilan.rinci) {
+          return (
+            <div className="min-w-0 max-w-[420px] space-y-0.5">
+              {progresBagian(r.tampilItem, r.hasilMap).map((p) => (
+                <p key={p.bagian} className="text-[12px] leading-snug">
+                  <b className="text-slate-500">{p.kode}</b>{" "}
+                  {r.tampilItem
+                    .filter((i) => (i.bagian || "Lainnya") === p.bagian)
+                    .map((i) => i.test_nama)
+                    .join(", ")}
+                </p>
+              ))}
+              <p className="tnum text-[11px] text-muted-foreground">
+                {r.tampilItem.length} tes · diterima {waktuSingkat(r.waktuTerima)}
+              </p>
+            </div>
+          );
+        }
         return (
           <div className="min-w-0 max-w-[340px]" title={rincian}>
             <p className="truncate text-[12px]">{ringkas.map((x) => x.label).join(" · ")}</p>
@@ -419,51 +439,56 @@ function WorklistPage() {
             ))}
           </Select>
         </Field>
-        <p className="ml-auto pb-1 text-[11px] text-muted-foreground">
-          {tampil.length} order · {hasilBelum} hasil belum diisi
-        </p>
+        <div className="ml-auto flex flex-col items-end gap-1 pb-0.5">
+          <PilihanTampilan nilai={tampilan} onUbah={ubahTampilan} />
+          <p className="text-[11px] text-muted-foreground">
+            {tampil.length} order · {hasilBelum} hasil belum diisi
+          </p>
+        </div>
       </div>
 
-      <DataTable
-        title="Worklist pemeriksaan"
-        meta={`${tampil.length} order · ${TAB_WORKLIST.find((t) => t.key === tab)?.label.toLowerCase()}`}
-        filters={TAB_WORKLIST.map((t) => ({
-          key: t.key,
-          label: t.label,
-          count: jumlahTab[t.key] ?? 0,
-        }))}
-        activeFilter={tab}
-        onFilterChange={setTab}
-        search={q}
-        onSearchChange={setQ}
-        searchPlaceholder="Cari no. lab / nama / RM"
-        columns={columns}
-        rows={tampil}
-        loading={loading}
-        rowDanger={(r) => r.prioritas === "cito"}
-        onRowClick={bukaInput}
-        bulkActions={(terpilih) => (
-          <>
-            <button type="button" className="dt-export" onClick={() => setCetak(terpilih)}>
-              <span>
-                <Printer aria-hidden="true" />
-                Cetak lembar kerja
-              </span>
-            </button>
-            {bolehInput ? (
-              <button type="button" className="dt-export" onClick={() => setImpor(true)}>
+      <div style={gayaBesar(tampilan.besar)}>
+        <DataTable
+          title="Worklist pemeriksaan"
+          meta={`${tampil.length} order · ${TAB_WORKLIST.find((t) => t.key === tab)?.label.toLowerCase()}`}
+          filters={TAB_WORKLIST.map((t) => ({
+            key: t.key,
+            label: t.label,
+            count: jumlahTab[t.key] ?? 0,
+          }))}
+          activeFilter={tab}
+          onFilterChange={setTab}
+          search={q}
+          onSearchChange={setQ}
+          searchPlaceholder="Cari no. lab / nama / RM"
+          columns={columns}
+          rows={tampil}
+          loading={loading}
+          rowDanger={(r) => r.prioritas === "cito"}
+          onRowClick={bukaInput}
+          bulkActions={(terpilih) => (
+            <>
+              <button type="button" className="dt-export" onClick={() => setCetak(terpilih)}>
                 <span>
-                  <FileUp aria-hidden="true" />
-                  Impor hasil alat
+                  <Printer aria-hidden="true" />
+                  Cetak lembar kerja
                 </span>
               </button>
-            ) : null}
-          </>
-        )}
-        exportName="worklist-hasil"
-        emptyTitle="Tidak ada pemeriksaan"
-        emptyText="Ubah rentang tanggal, bagian, atau tab — worklist hanya memuat order dengan spesimen diterima atau pemeriksaan langsung yang sudah dibayar."
-      />
+              {bolehInput ? (
+                <button type="button" className="dt-export" onClick={() => setImpor(true)}>
+                  <span>
+                    <FileUp aria-hidden="true" />
+                    Impor hasil alat
+                  </span>
+                </button>
+              ) : null}
+            </>
+          )}
+          exportName="worklist-hasil"
+          emptyTitle="Tidak ada pemeriksaan"
+          emptyText="Ubah rentang tanggal, bagian, atau tab — worklist hanya memuat order dengan spesimen diterima atau pemeriksaan langsung yang sudah dibayar."
+        />
+      </div>
       <p className="mt-1.5 text-[11px] text-muted-foreground">
         Angka pada tab = jumlah order. TAT dihitung sejak spesimen diterima: kuning ≥ 75% target,
         merah melewati target (bawaan cito 60 mnt, rutin 180 mnt bila master tes belum mengisi
