@@ -488,6 +488,33 @@ function verifyToken(token) {
   }
 }
 
+// ── Petugas aktif (akun bersama per komputer) ───────────────────────────────
+// PIN staf disimpan sebagai hash scrypt. Setelah PIN cocok, server memberi token bertanda tangan
+// (typ "petugas") yang terikat ke akun login; browser mengirimnya di header `x-lis-petugas`.
+const PETUGAS_TTL_JAM = 12;
+export const hashPin = (pin) => hashPassword(String(pin));
+export const cocokPin = (pin, stored) => {
+  try {
+    return verifyPassword(String(pin), stored);
+  } catch {
+    return false;
+  }
+};
+export function tandaPetugas({ userId, staff }) {
+  const now = Math.floor(Date.now() / 1000);
+  return sign({
+    typ: "petugas", u: userId, s: staff.id, n: String(staff.nama || ""), nip: String(staff.nip || ""),
+    iat: now, exp: now + PETUGAS_TTL_JAM * 3600,
+  });
+}
+/** Isi token petugas bila sah dan milik akun `userId`; selain itu null. */
+export function bacaPetugas(token, userId) {
+  if (!token || !userId) return null;
+  const p = verifyToken(token);
+  if (!p || p.typ !== "petugas" || p.u !== userId || !p.s) return null;
+  return { staff_id: p.s, nama: p.n, nip: p.nip || "", sejak: new Date(p.iat * 1000).toISOString() };
+}
+
 export function randomPassword() {
   // Mudah dibacakan: tanpa huruf/angka yang mirip (0/O, 1/l).
   const abc = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -510,7 +537,7 @@ async function issueToken(user) {
 /** Pengguna dari token Bearer, atau null. */
 export async function userFromToken(token) {
   const p = verifyToken(token);
-  if (!p) return null;
+  if (!p || p.typ) return null; // token petugas bukan token login
   const user = await fetchOne("User", p.sub);
   if (!user || user.disabled) return null;
   const { rows } = await db().query(`SELECT version FROM auth_password WHERE user_id = $1`, [user.id]);
@@ -755,9 +782,15 @@ export async function importRecords(entity, records) {
 }
 
 // ── Klien "Base44" di dalam proses server ───────────────────────────────────
-export function createServerClient({ token = null, user } = {}) {
+export function createServerClient({ token = null, user, petugasToken = null } = {}) {
   let userPromise = user !== undefined ? Promise.resolve(user) : null;
-  const resolveUser = () => (userPromise ??= token ? userFromToken(token) : Promise.resolve(null));
+  // Akun bersama: nama petugas aktif (dari PIN) menggantikan full_name agar tercatat sebagai pelaku.
+  const denganPetugas = (u) => {
+    const p = u && bacaPetugas(petugasToken, u.id);
+    return p ? { ...u, akun_nama: u.full_name || "", full_name: p.nama, petugas: p } : u;
+  };
+  const resolveUser = () =>
+    (userPromise ??= token ? userFromToken(token).then(denganPetugas) : Promise.resolve(null));
   // Entitas butuh pengguna yang sudah terselesaikan; bungkus agar setiap metode menunggu pengguna dulu.
   const entities = (service) =>
     new Proxy({}, {

@@ -1,0 +1,15 @@
+{
+  "name": "StaffPin",
+  "type": "object",
+  // PIN petugas untuk akun bersama (hash scrypt). Hanya diakses server (service role).
+  "properties": {
+    "staff_id": { "type": "string", "title": "ID staf" },
+    "pin_hash": { "type": "string", "title": "Hash PIN" },
+    "gagal": { "type": "number", "title": "Percobaan salah berturut-turut" },
+    "kunci_sampai": { "type": "string", "format": "date-time", "title": "Terkunci sampai" },
+    "diatur_waktu": { "type": "string", "format": "date-time", "title": "PIN diatur" },
+    "diatur_oleh": { "type": "string", "title": "Diatur oleh" }
+  },
+  "required": ["staff_id", "pin_hash"],
+  "rls": { "read": false, "create": false, "update": false, "delete": false }
+}

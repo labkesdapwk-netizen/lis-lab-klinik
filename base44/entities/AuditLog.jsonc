@@ -36,6 +36,14 @@
       "type": "string",
       "title": "Pengguna"
     },
+    "petugas_nama": {
+      "type": "string",
+      "title": "Petugas aktif (akun bersama)"
+    },
+    "petugas_staff_id": {
+      "type": "string",
+      "title": "ID staf petugas aktif"
+    },
     "waktu": {
       "type": "string",
       "format": "date-time",

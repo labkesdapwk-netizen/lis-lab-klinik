@@ -46,14 +46,7 @@ const IZIN_TULIS = {
   Risk: ["admin", "mutu"],
   Complaint: ["admin", "mutu"],
   ControlledDocument: ["admin", "mutu"],
-  DocumentAcknowledgement: [
-    "admin",
-    "pendaftaran",
-    "analis",
-    "validator",
-    "mutu",
-    "pimpinan",
-  ],
+  DocumentAcknowledgement: ["admin", "pendaftaran", "analis", "validator", "mutu", "pimpinan"],
   ManagementReview: ["admin", "mutu", "pimpinan"],
   SatusehatLog: ["admin"],
   SatusehatSubmission: ["admin"],
@@ -117,8 +110,13 @@ function potongAudit(nilai) {
   return `${teks.slice(0, BATAS_AUDIT)}…[dipotong ${teks.length - BATAS_AUDIT} karakter]`;
 }
 
-export async function catatAudit(svc, { tabel, record_id, aksi, data_lama, data_baru, user_email }) {
+export async function catatAudit(
+  svc,
+  { tabel, record_id, aksi, data_lama, data_baru, user_email, petugas }
+) {
   await svc.entities.AuditLog.create({
+    petugas_nama: petugas?.nama || "",
+    petugas_staff_id: petugas?.staff_id || "",
     tabel,
     record_id: record_id || null,
     aksi,
@@ -127,6 +125,19 @@ export async function catatAudit(svc, { tabel, record_id, aksi, data_lama, data_
     user_email: user_email || "",
     waktu: new Date().toISOString(),
   });
+}
+
+/**
+ * Akun bersama (satu akun per komputer): setiap penulisan wajib menyebut petugas aktif
+ * yang sudah memasukkan PIN, agar jejak audit menunjuk orang, bukan komputer.
+ */
+export function wajibPetugas(me) {
+  if (me?.akun_bersama && !me?.petugas) {
+    throw Object.assign(
+      new Error("Pilih petugas aktif dulu (klik nama petugas di atas layar, lalu masukkan PIN)."),
+      { status: 428, code: "PETUGAS_WAJIB" }
+    );
+  }
 }
 
 export function bolehTulis(user, tabel) {
@@ -158,6 +169,7 @@ export async function auditedWrite(
   if (!boleh) {
     throw Object.assign(new Error("Anda tidak berwenang mengubah data ini"), { status: 403 });
   }
+  wajibPetugas(me);
 
   const svc = base44.asServiceRole;
   const now = new Date().toISOString();
@@ -172,9 +184,7 @@ export async function auditedWrite(
         { nik, is_deleted: { $ne: true } },
         { limit: 5 }
       );
-      const lain = (Array.isArray(hasil) ? hasil : hasil?.items || []).filter(
-        (p) => p.id !== id
-      );
+      const lain = (Array.isArray(hasil) ? hasil : hasil?.items || []).filter((p) => p.id !== id);
       if (lain.length) {
         throw Object.assign(
           new Error(
@@ -233,8 +243,7 @@ export async function auditedWrite(
     if (
       tabel === "Order" &&
       bersih.status === "sampling" &&
-      (!String(lama?.pengirim_nama || "").trim() ||
-        !String(lama?.diagnosis_klinis || "").trim())
+      (!String(lama?.pengirim_nama || "").trim() || !String(lama?.diagnosis_klinis || "").trim())
     ) {
       throw new Error(
         "Order belum dapat masuk sampling: identitas peminta (nama dokter/pengirim) dan keterangan klinis wajib diisi."
@@ -289,6 +298,7 @@ export async function auditedWrite(
     data_lama: lama,
     data_baru: aksi === "delete" ? null : bersih,
     user_email: me.email,
+    petugas: me.petugas,
   });
 
   return { id: record?.id || id, record };

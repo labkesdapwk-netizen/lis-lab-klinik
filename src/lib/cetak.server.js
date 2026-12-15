@@ -48,9 +48,20 @@ async function petaStaff(svc, emails) {
   return Object.fromEntries(rows.map((s) => [s.user_email, s]));
 }
 
-function namaPetugas(peta, email) {
-  if (!email) return "—";
-  const s = peta[email];
+/** Staf per ID — pemeriksa/verifikator dari akun bersama dicatat dengan ID staf petugas aktif. */
+async function petaStaffId(svc, ids) {
+  const uniq = [...new Set((ids || []).filter(Boolean))];
+  if (!uniq.length) return {};
+  const rows = daftar(
+    await svc.entities.Staff.filter({ id: { $in: uniq } }, { limit: uniq.length })
+  );
+  return Object.fromEntries(rows.map((s) => [s.id, s]));
+}
+
+function namaPetugas(peta, email, staffId, perId = {}) {
+  if (staffId && perId[staffId]) peta = { [email || staffId]: perId[staffId] };
+  if (!email && !staffId) return "—";
+  const s = peta[email || staffId];
   return s?.nama ? `${s.nama}${s.no_sip ? ` · SIP ${s.no_sip}` : ""}` : email;
 }
 
@@ -62,8 +73,14 @@ export async function muatCetak(base44, { order_id }) {
 
   const order = await svc.entities.Order.get(order_id);
   const [items, hasilSemua, specimens, laporan, revisi, setting, logs] = await Promise.all([
-    svc.entities.OrderItem.filter({ order_id, is_deleted: { $ne: true } }, { sort: "bagian", limit: 200 }),
-    svc.entities.Result.filter({ order_id, is_deleted: { $ne: true } }, { sort: "-versi", limit: 400 }),
+    svc.entities.OrderItem.filter(
+      { order_id, is_deleted: { $ne: true } },
+      { sort: "bagian", limit: 200 }
+    ),
+    svc.entities.Result.filter(
+      { order_id, is_deleted: { $ne: true } },
+      { sort: "-versi", limit: 400 }
+    ),
     svc.entities.Specimen.filter({ order_id, is_deleted: { $ne: true } }, { limit: 100 }),
     svc.entities.CriticalReport.filter({ order_id, is_deleted: { $ne: true } }, { limit: 200 }),
     svc.entities.ResultRevision.filter({ order_id, is_deleted: { $ne: true } }, { limit: 200 }),
@@ -98,10 +115,16 @@ export async function muatCetak(base44, { order_id }) {
   });
 
   const daftarHasil = [...perItem.values()];
-  const staffPerEmail = await petaStaff(svc, [
-    ...daftarHasil.map((h) => h.pemeriksa_email),
-    ...daftarHasil.map((h) => h.verifikator_email),
-    ...daftarHasil.map((h) => h.validator_email),
+  const [staffPerEmail, staffPerId] = await Promise.all([
+    petaStaff(svc, [
+      ...daftarHasil.map((h) => h.pemeriksa_email),
+      ...daftarHasil.map((h) => h.verifikator_email),
+      ...daftarHasil.map((h) => h.validator_email),
+    ]),
+    petaStaffId(svc, [
+      ...daftarHasil.map((h) => h.pemeriksa_staff_id),
+      ...daftarHasil.map((h) => h.verifikator_staff_id),
+    ]),
   ]);
 
   const log = daftar(logs);
@@ -133,10 +156,21 @@ export async function muatCetak(base44, { order_id }) {
               rujukan: hasil.teks_rujukan_dipakai || "",
               catatan: hasil.catatan || "",
               versi: hasil.versi || 1,
-              pemeriksa: namaPetugas(staffPerEmail, hasil.pemeriksa_email),
-              verifikator: namaPetugas(staffPerEmail, hasil.verifikator_email),
+              pemeriksa: namaPetugas(
+                staffPerEmail,
+                hasil.pemeriksa_email,
+                hasil.pemeriksa_staff_id,
+                staffPerId
+              ),
+              verifikator: namaPetugas(
+                staffPerEmail,
+                hasil.verifikator_email,
+                hasil.verifikator_staff_id,
+                staffPerId
+              ),
               validator: namaPetugas(staffPerEmail, hasil.validator_email),
-              validator_nama: staffPerEmail[hasil.validator_email]?.nama || hasil.validator_email || "—",
+              validator_nama:
+                staffPerEmail[hasil.validator_email]?.nama || hasil.validator_email || "—",
               waktu_validasi: hasil.waktu_validasi || "",
             }
           : null,

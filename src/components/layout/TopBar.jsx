@@ -4,6 +4,8 @@ import { Link } from "@tanstack/react-router";
 import { useAuth } from "@/lib/AuthContext";
 import { labelPeran } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
+import { PetugasAktifChip } from "@/components/layout/PetugasAktif";
+import { keluarPetugas } from "@/lib/petugas";
 
 function jamJakarta() {
   const fmt = new Intl.DateTimeFormat("en-GB", {
@@ -66,6 +68,8 @@ export function TopBar({ user, onOpenMenu }) {
         </p>
       </div>
 
+      <PetugasAktifChip user={user} />
+
       <div className="hidden max-w-[180px] text-right md:block">
         <p className="truncate text-[12px] font-medium leading-tight text-foreground">
           {user?.full_name || user?.email || "—"}
@@ -92,7 +96,10 @@ export function TopBar({ user, onOpenMenu }) {
         variant="outline"
         size="sm"
         className="h-8 gap-1.5 rounded-xl px-2.5 text-[12px]"
-        onClick={() => logout()}
+        onClick={() => {
+          keluarPetugas();
+          logout();
+        }}
       >
         <LogOut className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">Keluar</span>

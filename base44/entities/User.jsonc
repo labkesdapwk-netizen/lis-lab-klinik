@@ -33,6 +33,12 @@
           }
         }
       }
+    },
+    "akun_bersama": {
+      "type": "boolean",
+      "title": "Akun bersama (per komputer)",
+      "description": "Dipakai beberapa petugas; setiap tindakan wajib memilih petugas aktif dengan PIN.",
+      "rls": { "update": { "user_condition": { "role": "admin" } } }
     }
   }
 }
