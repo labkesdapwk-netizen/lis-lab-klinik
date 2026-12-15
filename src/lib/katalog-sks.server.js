@@ -6,9 +6,7 @@ import { auditedWrite } from "@/lib/lab.server";
 import { JENIS_TANPA_SPESIMEN } from "@/lib/spesimen";
 import { KATALOG_SKS, PAKET_SKS } from "@/lib/katalog-sks";
 
-function bolehKelola(me) {
-  return me?.role === "admin" || ["admin", "mutu"].includes(me?.lab_role);
-}
+import { bolehAturSks } from "@/lib/surat-sehat.server";
 
 function daftar(res) {
   return Array.isArray(res) ? res : res?.items || [];
@@ -30,7 +28,9 @@ function cariAda(tests, def) {
 
 export async function pasangKatalogSks(base44) {
   const me = await base44.auth.me();
-  if (!bolehKelola(me)) throw Object.assign(new Error("Hanya admin/mutu"), { status: 403 });
+  if (!bolehAturSks(me)) {
+    throw Object.assign(new Error("Hanya dokter, admin, atau mutu"), { status: 403 });
+  }
   const svc = base44.asServiceRole;
   const tests = daftar(
     await svc.entities.Test.filter({ is_deleted: { $ne: true } }, { limit: 2000 })
@@ -64,13 +64,21 @@ export async function pasangKatalogSks(base44) {
       if (def.satuan && kosong(ada.satuan)) patch.satuan = def.satuan;
       if (kosong(ada.urutan)) patch.urutan = 900 + i;
       if (Object.keys(patch).length) {
-        await auditedWrite(base44, { tabel: "Test", aksi: "update", id: ada.id, me, data: patch });
+        await auditedWrite(base44, {
+          alur_sks: true,
+          tabel: "Test",
+          aksi: "update",
+          id: ada.id,
+          me,
+          data: patch,
+        });
         hasil.ditandai.push(ada.nama);
       } else {
         hasil.sudahAda.push(ada.nama);
       }
     } else {
       await auditedWrite(base44, {
+        alur_sks: true,
         tabel: "Test",
         aksi: "create",
         me,
@@ -105,6 +113,7 @@ export async function pasangKatalogSks(base44) {
     hasil.paket = `Paket "${paket.nama}" sudah ada — tidak diubah.`;
   } else {
     await auditedWrite(base44, {
+      alur_sks: true,
       tabel: "Paket",
       aksi: "create",
       me,

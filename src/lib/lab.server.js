@@ -154,7 +154,7 @@ const IZIN_ALUR_KASIR = ["admin", "kasir", "pimpinan"];
 
 export async function auditedWrite(
   base44,
-  { tabel, aksi, id, data, dasar_perubahan, me: pengguna, alur_spesimen, alur_kasir }
+  { tabel, aksi, id, data, dasar_perubahan, me: pengguna, alur_spesimen, alur_kasir, alur_sks }
 ) {
   if (!IZIN_TULIS[tabel]) throw new Error("Tabel tidak dikenal");
   if (!["create", "update", "delete"].includes(aksi)) throw new Error("Aksi tidak dikenal");
@@ -165,7 +165,10 @@ export async function auditedWrite(
       ? me?.role === "admin" || IZIN_ALUR_SPESIMEN.includes(me?.lab_role)
       : alur_kasir && ["Order", "Payment"].includes(tabel)
         ? me?.role === "admin" || IZIN_ALUR_KASIR.includes(me?.lab_role)
-        : bolehTulis(me, tabel);
+        : alur_sks && ["Test", "Paket"].includes(tabel)
+          ? // Pengaturan surat sehat: dokter boleh, pembatasan isian ada di surat-sehat.server.js.
+            me?.role === "admin" || ["admin", "mutu", "dokter"].includes(me?.lab_role)
+          : bolehTulis(me, tabel);
   if (!boleh) {
     throw Object.assign(new Error("Anda tidak berwenang mengubah data ini"), { status: 403 });
   }
