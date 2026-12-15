@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { base44 } from "@/api/base44Client";
 import { daftarAktif } from "@/lib/lab-api";
-import { simpanData } from "@/lib/server-fns";
+import { simpanData, terimaSpesimenTertundaFn } from "@/lib/server-fns";
+import { segarkanModePenerimaan } from "@/lib/useModePenerimaan";
 import { useAuth } from "@/lib/AuthContext";
 import { isAdmin } from "@/lib/roles";
 import { PcareSettingsCard } from "@/components/pcare/PcareSettingsCard";
@@ -30,6 +31,7 @@ const AWAL = {
   dasar_tarif: "",
   logo: "",
   blokir_hasil_tanpa_qc: false,
+  terima_otomatis_saat_sampling: false,
   lokasi_suhu: LOKASI_SUHU_AWAL,
   nama_laboratorium: "UPTD Laboratorium Kesehatan Kabupaten Purwakarta",
   kode_faskes_bpjs: "",
@@ -54,6 +56,7 @@ function PengaturanPage() {
   const [uploading, setUploading] = useState(false);
   const [logoUrl, setLogoUrl] = useState("");
   const simpan = useServerFn(simpanData);
+  const terimaTertunda = useServerFn(terimaSpesimenTertundaFn);
 
   const muat = useCallback(async () => {
     setLoading(true);
@@ -164,6 +167,7 @@ function PengaturanPage() {
         format_nomor_sks: (form.format_nomor_sks || "").trim(),
         format_nomor_skbw: (form.format_nomor_skbw || "").trim(),
         blokir_hasil_tanpa_qc: !!form.blokir_hasil_tanpa_qc,
+        terima_otomatis_saat_sampling: !!form.terima_otomatis_saat_sampling,
         lokasi_suhu: (form.lokasi_suhu || [])
           .map((l) => ({
             nama: String(l.nama || "").trim(),
@@ -180,6 +184,12 @@ function PengaturanPage() {
         await simpan({ data: { tabel: "Setting", aksi: "create", data } });
       }
       toast.success("Pengaturan laboratorium disimpan");
+      // Baru dialihkan ke buku ekspedisi: spesimen yang masih menunggu penerimaan ikut diterima.
+      if (data.terima_otomatis_saat_sampling && !record?.terima_otomatis_saat_sampling) {
+        const { jumlah } = await terimaTertunda();
+        if (jumlah) toast.success(`${jumlah} spesimen yang menunggu penerimaan ikut diterima`);
+      }
+      segarkanModePenerimaan();
       muat();
     } catch (err) {
       toast.error(err?.message || "Gagal menyimpan pengaturan");
@@ -213,13 +223,25 @@ function PengaturanPage() {
         <Panel title="Kop lembar hasil" description="Tiga baris teks kop, alamat, dan kontak">
           <div className="space-y-2.5">
             <Field label="Baris 1" required>
-              <Input value={form.kop_1} maxLength={120} onChange={(e) => ubah("kop_1", e.target.value)} />
+              <Input
+                value={form.kop_1}
+                maxLength={120}
+                onChange={(e) => ubah("kop_1", e.target.value)}
+              />
             </Field>
             <Field label="Baris 2" required>
-              <Input value={form.kop_2} maxLength={120} onChange={(e) => ubah("kop_2", e.target.value)} />
+              <Input
+                value={form.kop_2}
+                maxLength={120}
+                onChange={(e) => ubah("kop_2", e.target.value)}
+              />
             </Field>
             <Field label="Baris 3" required>
-              <Input value={form.kop_3} maxLength={160} onChange={(e) => ubah("kop_3", e.target.value)} />
+              <Input
+                value={form.kop_3}
+                maxLength={160}
+                onChange={(e) => ubah("kop_3", e.target.value)}
+              />
             </Field>
             <Field label="Alamat" hint="Tampil di bawah kop, satu baris">
               <Textarea
@@ -252,7 +274,10 @@ function PengaturanPage() {
           </div>
         </Panel>
 
-        <Panel title="Logo" description="Tampil di kiri kop lembar hasil (PNG/JPG, disarankan latar transparan)">
+        <Panel
+          title="Logo"
+          description="Tampil di kiri kop lembar hasil (PNG/JPG, disarankan latar transparan)"
+        >
           <div className="space-y-2">
             <div className="flex items-center justify-center rounded border border-dashed border-border bg-white p-4">
               {uploading ? (
@@ -299,20 +324,20 @@ function PengaturanPage() {
 
       <div className="mt-3">
         <Panel title="Pratinjau kop">
-        <div className="rounded border border-border bg-white p-4">
-          <div className="flex items-center gap-4">
-            {logoUrl ? (
-              <img src={logoUrl} alt="Logo" className="h-16 w-16 object-contain" />
-            ) : null}
-            <div className="flex-1 text-center leading-tight">
-              <p className="text-[13px] font-bold tracking-wide">{form.kop_1 || "—"}</p>
-              <p className="text-[15px] font-bold tracking-wider">{form.kop_2 || "—"}</p>
-              <p className="text-[13px] font-bold">{form.kop_3 || "—"}</p>
-              {form.alamat ? <p className="text-[10px]">{form.alamat}</p> : null}
-              {form.telepon ? <p className="text-[10px]">{form.telepon}</p> : null}
+          <div className="rounded border border-border bg-white p-4">
+            <div className="flex items-center gap-4">
+              {logoUrl ? (
+                <img src={logoUrl} alt="Logo" className="h-16 w-16 object-contain" />
+              ) : null}
+              <div className="flex-1 text-center leading-tight">
+                <p className="text-[13px] font-bold tracking-wide">{form.kop_1 || "—"}</p>
+                <p className="text-[15px] font-bold tracking-wider">{form.kop_2 || "—"}</p>
+                <p className="text-[13px] font-bold">{form.kop_3 || "—"}</p>
+                {form.alamat ? <p className="text-[10px]">{form.alamat}</p> : null}
+                {form.telepon ? <p className="text-[10px]">{form.telepon}</p> : null}
+              </div>
             </div>
-          </div>
-          <div className="mt-3 border-t-2 border-slate-800" />
+            <div className="mt-3 border-t-2 border-slate-800" />
           </div>
         </Panel>
       </div>
@@ -358,10 +383,7 @@ function PengaturanPage() {
                 onChange={(e) => ubah("kota_ttd", e.target.value)}
               />
             </Field>
-            <Field
-              label="Format nomor surat"
-              hint="Penanda: {urut}, {bulan_romawi}, {tahun}"
-            >
+            <Field label="Format nomor surat" hint="Penanda: {urut}, {bulan_romawi}, {tahun}">
               <Input
                 value={form.format_nomor_surat || ""}
                 maxLength={120}
@@ -429,6 +451,32 @@ function PengaturanPage() {
           <PcareSettingsCard />
         </div>
       ) : null}
+
+      <div className="mt-3">
+        <Panel
+          title="Penerimaan spesimen"
+          description="Alur serah terima spesimen dari ruang sampling ke laboratorium"
+        >
+          <div className="flex items-start gap-2.5">
+            <Switch
+              checked={!!form.terima_otomatis_saat_sampling}
+              onCheckedChange={(v) => ubah("terima_otomatis_saat_sampling", v)}
+            />
+            <div className="min-w-0">
+              <p className="text-[12px] font-semibold text-foreground">
+                Matikan penerimaan spesimen di aplikasi (pakai buku ekspedisi)
+              </p>
+              <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                Bila aktif, tabung yang tersimpan di Sampling langsung berstatus diterima (waktu
+                terima = waktu sampling) dan langsung muncul di Worklist; serah terima dicatat di
+                buku ekspedisi. Spesimen yang saat ini menunggu penerimaan ikut diterima ketika
+                disimpan. Penolakan spesimen tetap bisa dilakukan selama hasil belum diisi. Bawaan:
+                mati.
+              </p>
+            </div>
+          </div>
+        </Panel>
+      </div>
 
       <div className="mt-3">
         <Panel

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { CheckCircle2, Loader2, ScanLine, XCircle } from "lucide-react";
+import { BookOpen, CheckCircle2, Loader2, ScanLine, XCircle } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -18,6 +18,7 @@ import { canHandleSpecimen } from "@/lib/roles";
 import { metaSpesimen } from "@/lib/spesimen";
 import { cariOrderDariKode } from "@/lib/spesimen-scan";
 import { cn } from "@/lib/utils";
+import { useModePenerimaan } from "@/lib/useModePenerimaan";
 
 export const Route = createFileRoute("/_authed/penerimaan")({
   component: PenerimaanPage,
@@ -27,6 +28,7 @@ export const Route = createFileRoute("/_authed/penerimaan")({
 function PenerimaanPage() {
   const { user } = useAuth();
   const boleh = canHandleSpecimen(user);
+  const otomatis = !!useModePenerimaan()?.terima_otomatis;
 
   const [kode, setKode] = useState("");
   const [cari, setCari] = useState(false);
@@ -61,16 +63,38 @@ function PenerimaanPage() {
     if (res) setHasil(res);
   }
 
-  const bisaDiproses = hasil
-    ? hasil.specimens.filter((s) => s.status === "sudah_diambil")
-    : [];
+  // Mode buku ekspedisi: spesimen sudah diterima otomatis saat sampling; yang tersisa di sini
+  // hanya penolakan (selama order belum berisi hasil), rekap, dan pemusnahan.
+  const bisaDitolak = (sp) =>
+    sp.status === "sudah_diambil" ||
+    (otomatis &&
+      sp.status === "diterima" &&
+      sp.terima_otomatis &&
+      ["sampling", "diterima"].includes(hasil?.order?.status));
+  const bisaDiproses = hasil ? hasil.specimens.filter((s) => s.status === "sudah_diambil") : [];
 
   return (
     <div>
       <PageHeader
-        title="Penerimaan Spesimen"
-        description="Pindai barcode spesimen, periksa identitas dan kondisi, lalu terima atau tolak"
+        title={otomatis ? "Spesimen: tolak & pemusnahan" : "Penerimaan Spesimen"}
+        description={
+          otomatis
+            ? "Pindai barcode bila spesimen perlu ditolak; rekap harian dan pemusnahan ada di bawah"
+            : "Pindai barcode spesimen, periksa identitas dan kondisi, lalu terima atau tolak"
+        }
       />
+
+      {otomatis ? (
+        <div className="mb-3 flex items-start gap-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">
+          <BookOpen className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>
+            <b>Penerimaan spesimen di aplikasi sedang dimatikan.</b> Serah terima spesimen dicatat
+            di buku ekspedisi; tabung otomatis berstatus diterima saat sampling disimpan (waktu
+            terima = waktu sampling). Spesimen yang ternyata tidak layak masih bisa ditolak di sini
+            selama hasilnya belum diisi. Ubah di Pengaturan.
+          </p>
+        </div>
+      ) : null}
 
       <form
         onSubmit={cariKode}
@@ -105,9 +129,11 @@ function PenerimaanPage() {
           <Panel
             title={`Spesimen order · ${hasil.specimens.length}`}
             description={
-              bisaDiproses.length
-                ? `${bisaDiproses.length} spesimen siap diterima`
-                : "Tidak ada spesimen yang siap diterima — lakukan sampling lebih dulu"
+              otomatis
+                ? "Spesimen diterima otomatis saat sampling — tolak bila tidak layak"
+                : bisaDiproses.length
+                  ? `${bisaDiproses.length} spesimen siap diterima`
+                  : "Tidak ada spesimen yang siap diterima — lakukan sampling lebih dulu"
             }
           >
             {!hasil.specimens.length ? (
@@ -136,20 +162,22 @@ function PenerimaanPage() {
                         ) : null}
                         {boleh ? (
                           <div className="ml-auto flex items-center gap-1">
-                            <Button
-                              size="sm"
-                              className="h-7 gap-1 px-2 text-[11px]"
-                              disabled={!siap}
-                              onClick={() => setDialogTerima(sp)}
-                            >
-                              <CheckCircle2 className="h-3 w-3" />
-                              Terima
-                            </Button>
+                            {otomatis ? null : (
+                              <Button
+                                size="sm"
+                                className="h-7 gap-1 px-2 text-[11px]"
+                                disabled={!siap}
+                                onClick={() => setDialogTerima(sp)}
+                              >
+                                <CheckCircle2 className="h-3 w-3" />
+                                Terima
+                              </Button>
+                            )}
                             <Button
                               variant="outline"
                               size="sm"
                               className="h-7 gap-1 px-2 text-[11px] text-red-700"
-                              disabled={!siap}
+                              disabled={!bisaDitolak(sp)}
                               onClick={() => setDialogTolak(sp)}
                             >
                               <XCircle className="h-3 w-3" />
