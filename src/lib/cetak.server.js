@@ -2,7 +2,7 @@
 // data lembar hasil A4 beserta token verifikasi publik.
 import { auditedWrite } from "@/lib/lab.server";
 import { bolehSelesaikan } from "@/lib/selesai.server";
-import { teksHasil } from "@/lib/hasil";
+import { teksHasil, urutkanItemHasil } from "@/lib/hasil";
 
 function daftar(res) {
   return Array.isArray(res) ? res : res?.items || [];
@@ -133,49 +133,52 @@ export async function muatCetak(base44, { order_id }) {
     order,
     patient,
     setting,
-    items: daftarItem.map((it) => {
-      const hasil = perItem.get(it.id) || null;
-      const test = petaTest[it.test_kode] || null;
-      return {
-        id: it.id,
-        test_kode: it.test_kode,
-        test_nama: it.test_nama,
-        bagian: it.bagian || "Lain-lain",
-        lab_rujukan: it.lab_rujukan || "",
-        metode: test?.metode || "",
-        tes_narkoba: !!test?.tes_narkoba,
-        dasar_surat: Array.isArray(test?.dasar_surat) ? test.dasar_surat : [],
-        hasil: hasil
-          ? {
-              id: hasil.id,
-              status: hasil.status || "",
-              nilai: teksHasil(hasil),
-              satuan: hasil.satuan || "",
-              flag: hasil.flag || "",
-              is_kritis: !!hasil.is_kritis,
-              rujukan: hasil.teks_rujukan_dipakai || "",
-              catatan: hasil.catatan || "",
-              versi: hasil.versi || 1,
-              pemeriksa: namaPetugas(
-                staffPerEmail,
-                hasil.pemeriksa_email,
-                hasil.pemeriksa_staff_id,
-                staffPerId
-              ),
-              verifikator: namaPetugas(
-                staffPerEmail,
-                hasil.verifikator_email,
-                hasil.verifikator_staff_id,
-                staffPerId
-              ),
-              validator: namaPetugas(staffPerEmail, hasil.validator_email),
-              validator_nama:
-                staffPerEmail[hasil.validator_email]?.nama || hasil.validator_email || "—",
-              waktu_validasi: hasil.waktu_validasi || "",
-            }
-          : null,
-      };
-    }),
+    items: urutkanItemHasil(
+      daftarItem.map((it) => {
+        const hasil = perItem.get(it.id) || null;
+        const test = petaTest[it.test_kode] || null;
+        return {
+          id: it.id,
+          test_kode: it.test_kode,
+          test_nama: it.test_nama,
+          bagian: it.bagian || "Lain-lain",
+          lab_rujukan: it.lab_rujukan || "",
+          metode: test?.metode || "",
+          tes_narkoba: !!test?.tes_narkoba,
+          dasar_surat: Array.isArray(test?.dasar_surat) ? test.dasar_surat : [],
+          hasil: hasil
+            ? {
+                id: hasil.id,
+                status: hasil.status || "",
+                nilai: teksHasil(hasil),
+                satuan: hasil.satuan || "",
+                flag: hasil.flag || "",
+                is_kritis: !!hasil.is_kritis,
+                rujukan: hasil.teks_rujukan_dipakai || "",
+                catatan: hasil.catatan || "",
+                versi: hasil.versi || 1,
+                pemeriksa: namaPetugas(
+                  staffPerEmail,
+                  hasil.pemeriksa_email,
+                  hasil.pemeriksa_staff_id,
+                  staffPerId
+                ),
+                verifikator: namaPetugas(
+                  staffPerEmail,
+                  hasil.verifikator_email,
+                  hasil.verifikator_staff_id,
+                  staffPerId
+                ),
+                validator: namaPetugas(staffPerEmail, hasil.validator_email),
+                validator_nama:
+                  staffPerEmail[hasil.validator_email]?.nama || hasil.validator_email || "—",
+                waktu_validasi: hasil.waktu_validasi || "",
+              }
+            : null,
+        };
+      }),
+      (it) => petaTest[it.test_kode]?.urutan
+    ),
     specimens: daftar(specimens),
     laporan: daftar(laporan),
     revisi: daftar(revisi).sort((a, b) => (b.versi_baru || 0) - (a.versi_baru || 0)),

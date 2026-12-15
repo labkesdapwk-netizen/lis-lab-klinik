@@ -53,7 +53,8 @@ export function FormHasilOrder({ orderId, onChanged }) {
           teks: it.hasil?.nilai_teks ?? "",
           catatan: it.hasil?.catatan ?? "",
           alat: it.hasil?.alat ?? it.test?.alat ?? "",
-          lot_reagen: it.hasil?.lot_reagen ?? "",
+          // Belum ada hasil: pakai lot terakhir tes ini (analis ganti bila kit/lot baru).
+          lot_reagen: it.hasil ? it.hasil.lot_reagen || "" : it.lot_terakhir || "",
         };
       });
       setForm(awal);
@@ -68,6 +69,24 @@ export function FormHasilOrder({ orderId, onChanged }) {
   useEffect(() => {
     isi();
   }, [isi]);
+
+  // Tes tanpa lot terakhir & hanya satu lot reagen aktif → lot itu langsung terpilih.
+  useEffect(() => {
+    if (!data?.items?.length || !reagenList.length) return;
+    setForm((prev) => {
+      let ubahan = null;
+      for (const it of data.items) {
+        if (it.hasil || prev[it.id]?.lot_reagen) continue;
+        const cocok = reagenList.filter(
+          (r) => Array.isArray(r.test_kode) && r.test_kode.includes(it.test?.kode)
+        );
+        if (cocok.length !== 1) continue;
+        ubahan = ubahan || { ...prev };
+        ubahan[it.id] = { ...(prev[it.id] || {}), lot_reagen: cocok[0].no_lot };
+      }
+      return ubahan || prev;
+    });
+  }, [data, reagenList]);
 
   const bolehInput = canInputHasil(data?.me);
 
@@ -88,10 +107,7 @@ export function FormHasilOrder({ orderId, onChanged }) {
   }, [data]);
 
   const bisaVerifikasi =
-    bolehInput &&
-    ringkas.total > 0 &&
-    ringkas.belum === 0 &&
-    ringkas.diperiksa > 0;
+    bolehInput && ringkas.total > 0 && ringkas.belum === 0 && ringkas.diperiksa > 0;
 
   function ubah(id, patch) {
     setForm((prev) => ({ ...prev, [id]: { ...(prev[id] || {}), ...patch } }));
@@ -104,15 +120,9 @@ export function FormHasilOrder({ orderId, onChanged }) {
       if (!bisaUbah(it)) continue;
       const v = form[it.id] || {};
       const kualitatif = it.test?.tipe_hasil === "kualitatif";
-      const adaNilai = kualitatif
-        ? String(v.teks || "").trim()
-        : String(v.angka ?? "").trim();
+      const adaNilai = kualitatif ? String(v.teks || "").trim() : String(v.angka ?? "").trim();
       if (!adaNilai) continue;
-      if (
-        !kualitatif &&
-        diLuarLinearitas(it.test, v.angka) &&
-        !String(v.catatan || "").trim()
-      ) {
+      if (!kualitatif && diLuarLinearitas(it.test, v.angka) && !String(v.catatan || "").trim()) {
         galat[it.id] = "Di luar batas linearitas — isi catatan (mis. pengenceran).";
         continue;
       }
@@ -256,7 +266,11 @@ export function FormHasilOrder({ orderId, onChanged }) {
             disabled={saving}
             onClick={simpanSemua}
           >
-            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            {saving ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Save className="h-3.5 w-3.5" />
+            )}
             Simpan hasil
           </Button>
         ) : null}

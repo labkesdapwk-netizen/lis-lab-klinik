@@ -13,6 +13,7 @@ import {
   teksHasil,
   teksLinearitas,
   teksRujukan,
+  urutkanItemHasil,
   usiaHari,
 } from "@/lib/hasil";
 
@@ -246,21 +247,44 @@ export async function muatHasilKerja(base44, { order_id }) {
   );
   const petaLaporan = new Map(daftar(laporan).map((l) => [l.result_id, l]));
 
+  // Lot reagen terakhir per tes (order lain) — saran awal agar analis tidak mengetik ulang.
+  const lotTerakhir = new Map();
+  const kodeTes = [...new Set(daftarItem.map((i) => i.test_kode).filter(Boolean))];
+  if (kodeTes.length) {
+    const terakhir = daftar(
+      await svc.entities.Result.filter(
+        {
+          test_kode: { $in: kodeTes },
+          lot_reagen: { $exists: true, $ne: "" },
+          is_deleted: { $ne: true },
+        },
+        { sort: "-created_date", limit: 500 }
+      ).catch(() => [])
+    );
+    terakhir.forEach((h) => {
+      const lot = String(h.lot_reagen || "").trim();
+      if (lot && !lotTerakhir.has(h.test_kode)) lotTerakhir.set(h.test_kode, lot);
+    });
+  }
+
   return {
     order,
     me: { email: me?.email, role: me?.role, lab_role: me?.lab_role },
     sip,
-    items: daftarItem.map((it) => {
-      const hasil = perItem.get(it.id) || null;
-      return {
-        ...rakitItem(order, it, hasil, konf, usia, prev),
-        spesimenDiterima: tanpaSpesimen(it.jenis_spesimen) || terima.has(it.jenis_spesimen),
-        laporan: hasil ? petaLaporan.get(hasil.id) || null : null,
-        riwayat: daftarHasil
-          .filter((h) => h.order_item_id === it.id)
-          .sort((a, b) => (b.versi || 1) - (a.versi || 1)),
-      };
-    }),
+    items: urutkanItemHasil(
+      daftarItem.map((it) => {
+        const hasil = perItem.get(it.id) || null;
+        return {
+          ...rakitItem(order, it, hasil, konf, usia, prev),
+          spesimenDiterima: tanpaSpesimen(it.jenis_spesimen) || terima.has(it.jenis_spesimen),
+          laporan: hasil ? petaLaporan.get(hasil.id) || null : null,
+          lot_terakhir: lotTerakhir.get(it.test_kode) || "",
+          riwayat: daftarHasil
+            .filter((h) => h.order_item_id === it.id)
+            .sort((a, b) => (b.versi || 1) - (a.versi || 1)),
+        };
+      })
+    ),
   };
 }
 
@@ -713,13 +737,15 @@ export async function daftarValidasi(base44) {
       const milik = daftarItem.filter((i) => i.order_id === order.id);
       return {
         order,
-        items: milik.map((it) => {
-          const hasil = daftarHasil.find((h) => h.order_item_id === it.id) || null;
-          return {
-            ...rakitItem(order, it, hasil, konf, usia, prev),
-            laporan: hasil ? petaLaporan.get(hasil.id) || null : null,
-          };
-        }),
+        items: urutkanItemHasil(
+          milik.map((it) => {
+            const hasil = daftarHasil.find((h) => h.order_item_id === it.id) || null;
+            return {
+              ...rakitItem(order, it, hasil, konf, usia, prev),
+              laporan: hasil ? petaLaporan.get(hasil.id) || null : null,
+            };
+          })
+        ),
       };
     })
     .sort((a, b) => {

@@ -1,11 +1,5 @@
 import { formatTanggal } from "@/lib/format";
-import {
-  deltaPersen,
-  deltaSignifikan,
-  hitungFlag,
-  pilihanCepat,
-  teksHasil,
-} from "@/lib/hasil";
+import { deltaPersen, deltaSignifikan, hitungFlag, pilihanCepat, teksHasil } from "@/lib/hasil";
 import { FlagBadge } from "@/components/hasil/FlagBadge";
 import { PilihAlat } from "@/components/common/PilihAlat";
 import QuickTextInput from "@/components/quicktext/QuickTextInput";
@@ -22,9 +16,7 @@ export function DeltaCell({ item, angkaBaru }) {
 
   return (
     <div className="space-y-0.5">
-      <p className="tnum text-[11px] text-muted-foreground">
-        {formatTanggal(prev.waktu_hasil)}
-      </p>
+      <p className="tnum text-[11px] text-muted-foreground">{formatTanggal(prev.waktu_hasil)}</p>
       <p className="tnum text-[12px] font-semibold text-foreground">{teksHasil(prev)}</p>
       {persen !== null ? (
         <p
@@ -64,7 +56,7 @@ export function BarisInput({
   const lotTersimpan = String(nilai.lot_reagen || "");
   const daftarLot =
     lotTersimpan && !opsiReagen.some((r) => r.no_lot === lotTersimpan)
-      ? [...opsiReagen, { id: "__lama", no_lot: lotTersimpan, nama: "nilai lama" }]
+      ? [...opsiReagen, { id: "__lama", no_lot: lotTersimpan, nama: "lot terakhir" }]
       : opsiReagen;
   const preview = hitungFlag({
     test,
@@ -158,9 +150,7 @@ export function BarisInput({
 
         <div className="mt-1 flex items-center gap-1">
           <FlagBadge flag={item.hasil?.status === "divalidasi" ? item.hasil.flag : preview.flag} />
-          {item.hasil ? (
-            <span className="text-[10px] text-muted-foreground">tersimpan</span>
-          ) : null}
+          {item.hasil ? <span className="text-[10px] text-muted-foreground">tersimpan</span> : null}
         </div>
 
         {error ? (
@@ -169,14 +159,18 @@ export function BarisInput({
       </td>
 
       <td className="px-2.5 py-2">
-        <p className="tnum text-[11px] text-foreground">
+        {/* Sumber rujukan cukup sebagai tooltip agar kolom tidak penuh (terutama di HP). */}
+        <p
+          className={cn(
+            "tnum text-[11px] text-foreground",
+            item.rujukan?.sumber && "cursor-help underline decoration-dotted underline-offset-2"
+          )}
+          title={item.rujukan?.sumber ? `Sumber: ${item.rujukan.sumber}` : undefined}
+        >
           {item.rujukanTeks || test?.nilai_normal_teks || "—"}
         </p>
         {!item.rujukanTeks && test?.nilai_normal_teks ? (
           <p className="text-[10px] text-muted-foreground">Nilai normal</p>
-        ) : null}
-        {item.rujukan?.sumber ? (
-          <p className="text-[10px] text-muted-foreground">{item.rujukan.sumber}</p>
         ) : null}
       </td>
 
