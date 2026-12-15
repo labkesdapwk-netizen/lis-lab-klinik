@@ -152,7 +152,7 @@ export async function buatSpesimenOrder(base44, { me, order, items, sampel_luar 
  */
 export async function simpanSampling(
   base44,
-  { order_id, identitas_dicek, lokasi_ambil, volume, tabung = {}, puasa = {} }
+  { order_id, identitas_dicek, lokasi_ambil, volume, tabung = {}, puasa = {}, menit_lalu = 0 }
 ) {
   const me = await base44.auth.me();
   const svc = base44.asServiceRole;
@@ -208,6 +208,9 @@ export async function simpanSampling(
   const otomatis = await terimaOtomatisAktif(svc);
 
   const now = new Date().toISOString();
+  // Input setelah pasien selesai: jam ambil boleh dimundurkan maks. 60 menit.
+  const mundur = Math.min(60, Math.max(0, Math.round(Number(menit_lalu) || 0)));
+  const waktuAmbil = new Date(Date.now() - mundur * 60000).toISOString();
   const namaPetugas = String(me.full_name || "").trim() || me.email;
   const puasaStatus = puasa?.status === "ya" || puasa?.status === "tidak" ? puasa.status : "";
   const puasaJam =
@@ -239,7 +242,7 @@ export async function simpanSampling(
       data: {
         status: "sudah_diambil",
         // Waktu pengambilan di faskes perujuk (sampel kiriman) tidak ditimpa.
-        waktu_ambil: sp.waktu_ambil || now,
+        waktu_ambil: sp.waktu_ambil || waktuAmbil,
         pengambil_email: me.email,
         pengambil_nama: sp.pengambil_nama || namaPetugas,
         lokasi_ambil: String(lokasi_ambil || order.lokasi_pengambilan || ""),

@@ -511,6 +511,7 @@ export const simpanSamplingFn = createServerFn({ method: "POST" })
           jam: z.number().min(0).max(72).nullable().optional(),
         })
         .optional(),
+      menit_lalu: z.number().int().min(0).max(60).optional(),
     })
   )
   .handler(async ({ data, context }) => simpanSampling(context.getBase44(), data));
@@ -635,7 +636,9 @@ export const simpanPersetujuanFn = createServerFn({ method: "POST" })
       id: z.string().max(64).optional(),
       sumber_consent_id: z.string().max(64).optional(),
       status: z.enum(["setuju", "menolak"]).optional(),
-      jenis_tindakan_kode: z.enum(["darah_vena", "darah_kapiler", "swab", "mandiri"]).optional(),
+      jenis_tindakan_kode: z
+        .enum(["darah_vena", "darah_kapiler", "swab", "kerokan_kulit", "mandiri"])
+        .optional(),
       poin_dijelaskan: z
         .array(z.enum(["tujuan", "prosedur", "risiko", "hak_menolak"]))
         .max(4)
