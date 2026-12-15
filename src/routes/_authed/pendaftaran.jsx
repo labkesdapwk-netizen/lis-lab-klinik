@@ -18,7 +18,10 @@ import { daftarAktif } from "@/lib/lab-api";
 import { SiapCetakLabel } from "@/components/pendaftaran/SiapCetakLabel";
 import { daftarDokter, dokterBawaan } from "@/lib/dokter";
 import { namaDokterValid } from "@/lib/nama-dokter";
-import { CATATAN_APS, PENGIRIM_APS, labelAsalPerujuk } from "@/lib/konsul";
+import { CATATAN_APS, PENGIRIM_APS, labelAsalPerujuk, metaSumber } from "@/lib/konsul";
+import { LABEL_PENJAMIN } from "@/lib/fktp-mitra";
+import { LABEL_LAYANAN_BPJS } from "@/lib/frekuensi-bpjs";
+import { umurTahun } from "@/lib/persetujuan";
 import { LOKASI_DEFAULT, LOKASI_SAMPEL_KIRIMAN } from "@/lib/quicktext";
 import { WILAYAH_DEFAULT } from "@/lib/wilayah";
 import { tanggalJakarta } from "@/lib/waktu";
@@ -93,6 +96,24 @@ const KOSONG_PASIEN_BARU = {
   desa: "",
   no_hp: "",
 };
+
+/** Isian "Lengkapi" milik panel 2 (sumber permintaan & penjamin). */
+const KURANG_SUMBER = new Set([
+  "sumber permintaan",
+  "nomor kartu BPJS",
+  "jenis layanan BPJS",
+  "FKTP mitra",
+]);
+
+/** Nomor panel tempat isian `kurang` berada: 1 pasien, 2 sumber, 3 klinis, 4 pemeriksaan. */
+function panelKurang(k) {
+  if (k === "pasien" || k.endsWith("pasien baru")) return 1;
+  if (KURANG_SUMBER.has(k)) return 2;
+  if (k === "pemeriksaan") return 4;
+  return 3;
+}
+
+const gabung = (...xs) => xs.filter((x) => String(x || "").trim()).join(" · ");
 
 /** Peringatan order ganda: tes yang sama dalam sekian hari terakhir. */
 const HARI_ORDER_GANDA = 7;
@@ -620,6 +641,86 @@ function PendaftaranPage() {
     return arr;
   }, [patient, pasienBaru, form, tes]);
 
+  /** Panel 1–3 yang isian wajibnya sudah lengkap. */
+  const selesai = useMemo(() => {
+    const s = { 1: true, 2: true, 3: true };
+    kurang.forEach((k) => {
+      s[panelKurang(k)] = false;
+    });
+    return s;
+  }, [kurang]);
+
+  // Panel yang sedang dikerjakan (tempat fokus berada). Panel sebelumnya yang sudah lengkap
+  // menguncup jadi satu baris ringkasan. Pasien & sumber baru menguncup setelah petugas pindah
+  // ke data klinis/pemeriksaan, agar kartu pasien (riwayat, ulangi order) tetap terlihat saat
+  // memilih sumber permintaan.
+  const [aktif, setAktif] = useState(1);
+  const tekanRef = useRef(false);
+  const tundaRef = useRef(null);
+  useEffect(() => {
+    // Saat klik mouse, panel baru menguncup setelah klik selesai — mencegah isian bergeser di
+    // bawah kursor sebelum klik terdaftar.
+    const turun = () => {
+      tekanRef.current = true;
+    };
+    const naik = () => {
+      tekanRef.current = false;
+      setTimeout(() => {
+        if (tundaRef.current == null) return;
+        setAktif(tundaRef.current);
+        tundaRef.current = null;
+      }, 0);
+    };
+    window.addEventListener("pointerdown", turun, true);
+    window.addEventListener("pointerup", naik, true);
+    return () => {
+      window.removeEventListener("pointerdown", turun, true);
+      window.removeEventListener("pointerup", naik, true);
+    };
+  }, []);
+  const masukPanel = (n) => () => {
+    if (tekanRef.current) tundaRef.current = n;
+    else setAktif(n);
+  };
+  // Panel terjauh yang pernah dicapai: kartu pasien baru menguncup setelah petugas sampai ke
+  // data klinis, lalu tetap menguncup walau petugas kembali mengubah sumber/penjamin.
+  const puncakRef = useRef(1);
+  puncakRef.current = Math.max(puncakRef.current, aktif);
+  const kuncup = (n) => selesai[n] && aktif > n && (n > 1 || puncakRef.current > 2);
+  const ubahPanel = (n, id) => () => {
+    setAktif(n);
+    fokusKe(id);
+  };
+
+  const ringkasPasien = useMemo(() => {
+    const p = patient || pasienBaru;
+    if (!p) return "";
+    const umur = p.tgl_lahir ? umurTahun(p.tgl_lahir) : null;
+    return gabung(
+      patient ? "" : "Pasien baru",
+      p.nama,
+      patient?.no_rm,
+      p.jenis_kelamin,
+      Number.isFinite(umur) ? `${umur} th` : ""
+    );
+  }, [patient, pasienBaru]);
+
+  const ringkasSumber = gabung(
+    metaSumber(form.sumber_permintaan).label,
+    LABEL_PENJAMIN[form.penjamin] || form.penjamin,
+    form.penjamin === "bpjs" ? LABEL_LAYANAN_BPJS[form.jenis_layanan_bpjs] : "",
+    form.penjamin === "fktp_mitra" ? fktpList.find((f) => f.id === form.fktp_mitra_id)?.nama : ""
+  );
+
+  const ringkasKlinis = aps
+    ? gabung(form.diagnosis_klinis)
+    : gabung(
+        form.asal_ruang,
+        form.dokter_pengirim,
+        gabung(form.diagnosis_icd10_kode, form.diagnosis_klinis).replace(" · ", " "),
+        form.prioritas === "cito" ? "CITO" : ""
+      );
+
   // Ctrl+Enter (⌘+Enter) = Simpan order dari mana saja di halaman ini.
   const simpanRef = useRef(null);
   useEffect(() => {
@@ -751,7 +852,15 @@ function PendaftaranPage() {
 
       <div className="grid grid-cols-1 gap-3 pb-16 xl:grid-cols-[minmax(0,1fr)_320px] xl:pb-0">
         <div className="space-y-3">
-          <Panel step="1" title="Pasien" description="Cari pasien lama atau daftar baru">
+          <Panel
+            step="1"
+            title="Pasien"
+            description="Cari pasien lama atau daftar baru"
+            id="panel-pasien"
+            onFocusCapture={masukPanel(1)}
+            ringkas={kuncup(1) ? ringkasPasien : null}
+            onUbah={ubahPanel(1, "panel-pasien")}
+          >
             <div className="space-y-2.5">
               <CariPasienKunci
                 penjamin={form.penjamin}
@@ -784,38 +893,47 @@ function PendaftaranPage() {
             </div>
           </Panel>
 
-          <Panel step="2" title="Sumber permintaan" description="Wajib — menentukan alur order">
-            <div id="sumber-permintaan">
-              <SumberPermintaanField
-                value={form.sumber_permintaan}
-                onChange={(v) => set("sumber_permintaan", v)}
-              />
-            </div>
-          </Panel>
-
           <Panel
-            step="3"
-            title="Penjamin"
-            description="Umum, BPJS (Prolanis/skrining), atau FKTP mitra — menentukan siapa yang membayar"
+            step="2"
+            title="Sumber permintaan & penjamin"
+            description="Wajib — menentukan alur order dan siapa yang membayar"
+            id="panel-sumber"
+            onFocusCapture={masukPanel(2)}
+            ringkas={kuncup(2) ? ringkasSumber : null}
+            onUbah={ubahPanel(2, "panel-sumber")}
           >
-            <div id="isian-penjamin">
-              <PenjaminBpjsField
-                form={form}
-                set={set}
-                patient={patient}
-                pcare={pcare}
-                setPcare={setPcare}
-                onTerapkan={terapkanPcare}
-                bolehCek={canCekPcare(user)}
-                fktpList={fktpList}
-                cakupan={cakupanFktp}
-              />
+            <div className="space-y-3">
+              <div id="sumber-permintaan">
+                <SumberPermintaanField
+                  value={form.sumber_permintaan}
+                  onChange={(v) => set("sumber_permintaan", v)}
+                />
+              </div>
+              <div id="isian-penjamin" className="border-t border-border pt-3">
+                <p className="mb-1 text-[12px] font-semibold text-foreground">
+                  Penjamin
+                  <span className="ml-1 font-normal text-muted-foreground">
+                    — Umum, BPJS (Prolanis/skrining), atau FKTP mitra
+                  </span>
+                </p>
+                <PenjaminBpjsField
+                  form={form}
+                  set={set}
+                  patient={patient}
+                  pcare={pcare}
+                  setPcare={setPcare}
+                  onTerapkan={terapkanPcare}
+                  bolehCek={canCekPcare(user)}
+                  fktpList={fktpList}
+                  cakupan={cakupanFktp}
+                />
+              </div>
             </div>
           </Panel>
 
           {!form.sumber_permintaan ? (
             <Panel
-              step="4"
+              step="3"
               title="Data klinis & pemeriksaan"
               description="Jawab pertanyaan sumber permintaan terlebih dahulu"
             >
@@ -826,7 +944,7 @@ function PendaftaranPage() {
             </Panel>
           ) : konsul ? (
             <Panel
-              step="4"
+              step="3"
               title="Konsultasi dokter"
               description="Petugas hanya menyimpan identitas pasien"
             >
@@ -840,9 +958,13 @@ function PendaftaranPage() {
             <>
               {aps ? (
                 <Panel
-                  step="4"
+                  step="3"
                   title="Atas permintaan sendiri (APS)"
                   description="Tanpa surat pengantar dan tanpa dokter — pasien memilih pemeriksaan sendiri"
+                  id="panel-klinis"
+                  onFocusCapture={masukPanel(3)}
+                  ringkas={kuncup(3) ? ringkasKlinis : null}
+                  onUbah={ubahPanel(3, "panel-klinis")}
                 >
                   <div className="space-y-2.5" id="isian-aps">
                     <label className="block">
@@ -876,9 +998,13 @@ function PendaftaranPage() {
                 </Panel>
               ) : (
                 <Panel
-                  step="4"
+                  step="3"
                   title="Data klinis & surat pengantar"
                   description="Salin sesuai surat pengantar — petugas tidak menentukan diagnosis"
+                  id="panel-klinis"
+                  onFocusCapture={masukPanel(3)}
+                  ringkas={kuncup(3) ? ringkasKlinis : null}
+                  onUbah={ubahPanel(3, "panel-klinis")}
                 >
                   <DataKlinisForm
                     form={form}
@@ -890,7 +1016,8 @@ function PendaftaranPage() {
               )}
 
               <Panel
-                step="5"
+                step="4"
+                onFocusCapture={masukPanel(4)}
                 title="Pemeriksaan"
                 description="Centang paket atau pemeriksaan seperti formulir permintaan kertas — pencarian tetap tersedia"
               >
