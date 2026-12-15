@@ -45,7 +45,7 @@ export function GrafikTren({ indikator, periode, nilai = [] }) {
           <Line
             type="monotone"
             dataKey="nilai"
-            stroke="#0f766e"
+            stroke="#0369a1"
             strokeWidth={2}
             dot={{ r: 2.5 }}
             connectNulls

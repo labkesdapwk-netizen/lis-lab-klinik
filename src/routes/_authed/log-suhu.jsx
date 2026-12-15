@@ -293,7 +293,7 @@ function LogSuhuPage() {
                   {konf?.suhu_max !== null && konf?.suhu_max !== undefined ? (
                     <ReferenceLine y={Number(konf.suhu_max)} stroke="#dc2626" strokeDasharray="4 3" />
                   ) : null}
-                  <Line type="monotone" dataKey="suhu" stroke="#0f766e" strokeWidth={2} dot={{ r: 2 }} />
+                  <Line type="monotone" dataKey="suhu" stroke="#0369a1" strokeWidth={2} dot={{ r: 2 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>

@@ -18,7 +18,7 @@ function Titik({ cx, cy, payload }) {
       ? "#dc2626"
       : payload?.status === "peringatan"
       ? "#ca8a04"
-      : "#0f766e";
+      : "#0369a1";
   return <circle cx={cx} cy={cy} r={3.2} fill={warna} stroke="#ffffff" strokeWidth={0.6} />;
 }
 
@@ -89,7 +89,7 @@ export function GrafikLj({ runs = [], mean, sd, tinggi = 300 }) {
           <Line
             type="linear"
             dataKey="nilai"
-            stroke="#0f766e"
+            stroke="#0369a1"
             strokeWidth={1.4}
             isAnimationActive={false}
             dot={<Titik />}

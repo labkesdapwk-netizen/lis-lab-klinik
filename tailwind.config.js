@@ -1,4 +1,5 @@
 import animate from "tailwindcss-animate";
+import twColors from "tailwindcss/colors";
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -13,6 +14,9 @@ export default {
   			sm: 'calc(var(--radius) - 4px)'
   		},
   		colors: {
+  			// Gaya AILS: aksen "teal" lama dipetakan ke biru langit (sky) agar seluruh kelas teal-*
+  			// ikut biru tanpa mengubah tiap komponen. Lihat .claude/skills/gaya-ails.
+  			teal: twColors.sky,
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {
