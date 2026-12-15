@@ -2,6 +2,9 @@
   "name": "Result",
   "type": "object",
   "properties": {
+    "kritis_ditangani_oleh": { "type": "string", "title": "Alarm kritis ditangani oleh (akun)" },
+    "kritis_ditangani_nama": { "type": "string", "title": "Alarm kritis ditangani oleh" },
+    "kritis_ditangani_waktu": { "type": "string", "format": "date-time", "title": "Alarm kritis ditangani" },
     "pemeriksa_staff_id": { "type": "string", "title": "Pemeriksa (ID staf, akun bersama)" },
     "pemeriksa_nama": { "type": "string", "title": "Pemeriksa (nama petugas aktif)" },
     "verifikator_staff_id": { "type": "string", "title": "Verifikator (ID staf, akun bersama)" },

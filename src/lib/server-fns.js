@@ -45,6 +45,8 @@ import {
   daftarValidasi,
   koreksiHasil,
   laporKritis,
+  alarmKritis,
+  tanganiKritis,
   muatHasilKerja,
   simpanHasil,
   validasiHasil,
@@ -787,6 +789,15 @@ export const laporanTatFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ from: z.string().min(10).max(10), to: z.string().min(10).max(10) }))
   .handler(async ({ data, context }) => laporanTat(context.getBase44(), data));
+
+export const alarmKritisFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => alarmKritis(context.getBase44()));
+
+export const tanganiKritisFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ result_id: z.string().min(1).max(80) }))
+  .handler(async ({ data, context }) => tanganiKritis(context.getBase44(), data));
 
 export const laporKritisFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
