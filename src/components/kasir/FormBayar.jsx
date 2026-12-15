@@ -307,7 +307,7 @@ export function FormBayar({ data, busy, onSimpan, kasirNama = "" }) {
           </Select>
           {instansiPilih ? (
             <span className="mt-1 block text-[11px] text-muted-foreground">
-              No. PKS: {instansiPilih.no_pks || "belum diisi di Master Kasir"}
+              No. PKS: {instansiPilih.no_pks || "belum diisi di Pengaturan Kasir"}
             </span>
           ) : null}
         </Field>

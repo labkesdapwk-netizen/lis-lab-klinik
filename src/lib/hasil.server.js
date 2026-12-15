@@ -80,7 +80,7 @@ export async function cekSip(svc, email) {
   if (!email) return { ok: false, alasan: "Email pengguna tidak diketahui." };
   const staff = await satu(svc, "Staff", { user_email: email, is_deleted: { $ne: true } });
   if (!staff) {
-    return { ok: false, alasan: "Data Staff untuk akun ini belum ada — hubungi admin." };
+    return { ok: false, alasan: "Data Pegawai untuk akun ini belum ada — hubungi admin." };
   }
   if (!staff.no_sip) return { ok: false, alasan: "Nomor SIP belum diisi pada data Staff." };
   const sisa = sisaHari(staff.sip_berlaku);

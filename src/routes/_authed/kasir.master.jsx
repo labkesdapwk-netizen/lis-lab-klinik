@@ -17,7 +17,7 @@ import { daftarAktif } from "@/lib/lab-api";
 
 export const Route = createFileRoute("/_authed/kasir/master")({
   component: MasterKasirPage,
-  head: () => ({ meta: [{ title: "Master Kasir · LIS Labkes Purwakarta" }] }),
+  head: () => ({ meta: [{ title: "Pengaturan Kasir · LIS Labkes Purwakarta" }] }),
 });
 
 const ALASAN_KOSONG = { id: "", nama: "", keterangan: "", urutan: "", aktif: true };
@@ -126,7 +126,7 @@ function MasterKasirPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Master Kasir"
+        title="Pengaturan Kasir"
         description="Alasan pembebasan biaya dan instansi penjamin tagihan."
       />
 

@@ -77,10 +77,10 @@ import {
 export const NAV_ITEMS = [
   { to: "/", label: "Beranda", icon: LayoutDashboard },
   { to: "/antrean", label: "Panggil Antrean", icon: Megaphone, visible: canRegister },
-  { to: "/pendaftaran", label: "Pendaftaran & Order", icon: ClipboardPlus, visible: canRegister },
+  { to: "/pendaftaran", label: "Pendaftaran Pasien", icon: ClipboardPlus, visible: canRegister },
   {
     to: "/kolektif",
-    label: "MCU / Kolektif Instansi",
+    label: "MCU & Kolektif Instansi",
     icon: UsersRound,
     visible: (u) =>
       canRegister(u) ||
@@ -97,7 +97,7 @@ export const NAV_ITEMS = [
   },
   { to: "/worklist", label: "Worklist Hasil", icon: ClipboardCheck, visible: canAksesWorklist },
   { to: "/validasi", label: "Validasi Hasil", icon: ShieldCheck, visible: canValidasiHasil },
-  { to: "/order", label: "Daftar Order", icon: ClipboardList, visible: (u) => !isDokter(u) },
+  { to: "/order", label: "Daftar Kunjungan", icon: ClipboardList, visible: (u) => !isDokter(u) },
   {
     to: "/serah-hasil",
     label: "Serah Hasil",
@@ -134,7 +134,7 @@ export const NAV_ITEMS = [
   },
   {
     to: "/pcare-antrian",
-    label: "Antrian Bridging PCare",
+    label: "Antrean Kirim PCare",
     icon: Send,
     visible: canKirimPcare,
     grup: "Kasir & Pembayaran",
@@ -148,7 +148,7 @@ export const NAV_ITEMS = [
   },
   {
     to: "/kasir/master",
-    label: "Master Kasir",
+    label: "Pengaturan Kasir",
     icon: Landmark,
     visible: isAdmin,
     grup: "Kasir & Pembayaran",
@@ -251,7 +251,7 @@ export const NAV_ITEMS = [
   },
   {
     to: "/insiden",
-    label: "Laporan Insiden",
+    label: "Daftar Insiden",
     icon: AlertTriangle,
     visible: canLihatInsiden,
     grup: "Mutu & Keselamatan",
@@ -319,7 +319,7 @@ export const NAV_ITEMS = [
   },
   {
     to: "/staff",
-    label: "Data Staff",
+    label: "Data Pegawai",
     icon: UserRoundCheck,
     visible: canLihatFasilitas,
     grup: "Fasilitas & SDM",
@@ -362,7 +362,7 @@ export function navUntuk(user, { terimaOtomatis = false } = {}) {
   return NAV_ITEMS.filter((item) => (item.visible ? item.visible(user) : true)).map((item) =>
     // Penerimaan dicatat di buku ekspedisi: halaman tinggal untuk tolak, rekap & pemusnahan.
     terimaOtomatis && item.to === "/penerimaan"
-      ? { ...item, label: "Spesimen (tolak/buang)" }
+      ? { ...item, label: "Penolakan Spesimen" }
       : item
   );
 }

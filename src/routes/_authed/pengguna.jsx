@@ -229,7 +229,7 @@ function PenggunaPage() {
       <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
         Peran menentukan menu dan hak ubah data. Admin dapat mengelola pengguna, master, dan log
         audit; mutu dapat mengelola master dan melihat log audit. Akun bersama dipakai satu komputer
-        (mis. sampling@…): setiap petugas memilih namanya dan memasukkan PIN (diatur di Data Staff).
+        (mis. sampling@…): setiap petugas memilih namanya dan memasukkan PIN (diatur di Data Pegawai).
         Admin, validator, dan dokter wajib memakai akun pribadi.
       </p>
 

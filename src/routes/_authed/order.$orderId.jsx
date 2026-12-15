@@ -221,7 +221,7 @@ function OrderDetail() {
     return (
       <div>
         <Link to="/order" className="text-[12px] text-muted-foreground hover:underline">
-          ← Daftar order
+          ← Daftar kunjungan
         </Link>
         <p className="mt-3 rounded border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
           Order tidak ditemukan atau sudah ditandai terhapus.
@@ -248,7 +248,7 @@ function OrderDetail() {
           className="inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:underline"
         >
           <ArrowLeft className="h-3 w-3" />
-          Daftar order
+          Daftar kunjungan
         </Link>
         <div className="flex flex-wrap gap-2">
           <Button

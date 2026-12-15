@@ -94,7 +94,7 @@ function BerandaPage() {
           icon={FlaskConical}
         />
         <Kpi
-          label="Data staff"
+          label="Data pegawai"
           value={loading ? null : totals.staff}
           hint="Tenaga kesehatan terdaftar"
           icon={Users}

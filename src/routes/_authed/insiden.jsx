@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/insiden")({
   component: InsidenPage,
-  head: () => ({ meta: [{ title: "Laporan Insiden · LIS Labkes Purwakarta" }] }),
+  head: () => ({ meta: [{ title: "Daftar Insiden · LIS Labkes Purwakarta" }] }),
 });
 
 const TONE_STATUS = { dilaporkan: "red", investigasi: "yellow", selesai: "green" };
@@ -117,7 +117,7 @@ function InsidenPage() {
   return (
     <div>
       <PageHeader
-        title="Laporan Insiden"
+        title="Daftar Insiden"
         description="Daftar insiden keselamatan pasien, investigasi, dan tindak lanjutnya (TKK 10.1)"
       />
 

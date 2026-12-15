@@ -210,7 +210,7 @@ function KolektifDetailPage() {
   if (!k) {
     return (
       <div>
-        <PageHeader title="MCU / Pemeriksaan Kolektif" />
+        <PageHeader title="MCU & Kolektif Instansi" />
         <p className="text-[13px] text-muted-foreground">Kegiatan tidak ditemukan.</p>
       </div>
     );

@@ -110,7 +110,7 @@ function DialogPetugas({ open, onOpenChange, user, aktif }) {
               <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
                 {daftar.length
                   ? "Nama tidak ditemukan."
-                  : "Belum ada staf yang punya PIN. Admin/mutu mengatur PIN di menu Data Staff."}
+                  : "Belum ada staf yang punya PIN. Admin/mutu mengatur PIN di menu Data Pegawai."}
               </p>
             ) : (
               <div className="grid max-h-[50vh] grid-cols-2 gap-2 overflow-y-auto">

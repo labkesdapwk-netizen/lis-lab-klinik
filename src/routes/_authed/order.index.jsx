@@ -20,7 +20,7 @@ import { SUMBER_PERMINTAAN, metaSumber } from "@/lib/konsul";
 
 export const Route = createFileRoute("/_authed/order/")({
   component: OrderPage,
-  head: () => ({ meta: [{ title: "Daftar Order · LIS Labkes Purwakarta" }] }),
+  head: () => ({ meta: [{ title: "Daftar Kunjungan · LIS Labkes Purwakarta" }] }),
 });
 
 function geser(tgl, hari) {
@@ -226,7 +226,7 @@ function OrderPage() {
   return (
     <div>
       <PageHeader
-        title="Daftar Order"
+        title="Daftar Kunjungan"
         description="Order pemeriksaan laboratorium · cito ditandai merah dan tampil di atas"
         actions={
           boleh ? (
