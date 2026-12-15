@@ -135,6 +135,7 @@ import { pratinjauSelesaiKunjungan, selesaikanKunjungan } from "@/lib/satusehat-
 import { cekNikSatusehat } from "@/lib/satusehat-mpi.server";
 import { cariLoinc } from "@/lib/loinc.server";
 import { simpanLoincMassal, usulkanLoincMassal } from "@/lib/loinc-massal.server";
+import { pasangKatalogSks } from "@/lib/katalog-sks.server";
 import {
   cekDiagnosticReport,
   perbaruiDiagnosticReport,
@@ -299,6 +300,11 @@ export const simpanLoincMassalFn = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => simpanLoincMassal(context.getBase44(), data));
+
+/** Pasang katalog pemeriksaan fisik + Paket Surat Keterangan Sehat (tes yang ada tidak ditimpa). */
+export const pasangKatalogSksFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => pasangKatalogSks(context.getBase44()));
 
 /** Cek NIK 16 digit ke Master Patient Index SATUSEHAT (baca saja, cache 10 menit). */
 export const cekNikSatusehatFn = createServerFn({ method: "POST" })

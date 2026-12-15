@@ -260,8 +260,12 @@ const PILIHAN = [
 /** Pilihan cepat nilai kualitatif yang relevan dengan nama pemeriksaan. */
 export function pilihanCepat(test) {
   const nama = `${test?.nama || ""} ${test?.kode || ""}`;
+  // Pemeriksaan langsung (tensi, fisik, Ishihara) bukan hasil reaksi: tanpa chip
+  // Negatif/Positif — "Tekanan darah" pun jangan dicocokkan dengan pola "darah" urin.
+  if (/tanpa spesimen|pemeriksaan langsung/i.test(String(test?.jenis_spesimen || ""))) return [];
   const cocok = PILIHAN.find((p) => p.pola.test(nama));
-  return cocok ? cocok.opsi : ["Negatif", "Positif", "+", "++", "+++"];
+  if (cocok) return cocok.opsi;
+  return ["Negatif", "Positif", "+", "++", "+++"];
 }
 
 /** Hasil di luar batas linearitas alat wajib disertai catatan (mis. pengenceran). */

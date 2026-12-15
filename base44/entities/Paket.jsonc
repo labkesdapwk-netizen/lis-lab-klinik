@@ -20,7 +20,8 @@
         "Feses",
         "Imunoserologi",
         "Molekuler",
-        "Mikrobiologi"
+        "Mikrobiologi",
+        "Pemeriksaan Umum"
       ],
       "enumColors": [
         "red",
@@ -29,7 +30,8 @@
         "yellow",
         "purple",
         "pink",
-        "gray"
+        "gray",
+        "blue"
       ]
     },
     "grup_paket": {

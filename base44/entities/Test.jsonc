@@ -96,6 +96,10 @@
         ]
       }
     },
+    "nilai_bawaan": {
+      "type": "string",
+      "title": "Nilai bawaan saat input hasil (kualitatif, mis. Normal)"
+    },
     "nilai_normal_teks": {
       "type": "string",
       "title": "Nilai normal (teks)"

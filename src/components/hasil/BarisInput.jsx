@@ -151,6 +151,14 @@ export function BarisInput({
         <div className="mt-1 flex items-center gap-1">
           <FlagBadge flag={item.hasil?.status === "divalidasi" ? item.hasil.flag : preview.flag} />
           {item.hasil ? <span className="text-[10px] text-muted-foreground">tersimpan</span> : null}
+          {!item.hasil &&
+          kualitatif &&
+          item.test?.nilai_bawaan &&
+          nilai.teks === item.test.nilai_bawaan ? (
+            <span className="text-[10px] font-semibold text-amber-700">
+              nilai bawaan — ubah bila tidak normal
+            </span>
+          ) : null}
         </div>
 
         {error ? (

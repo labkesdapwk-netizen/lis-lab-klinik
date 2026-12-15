@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ListChecks, Plus, Tags } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { ListChecks, Plus, Stethoscope, Tags } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTable } from "@/components/data/DataTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -11,6 +13,8 @@ import { canManageMaster } from "@/lib/roles";
 import { daftarAktif } from "@/lib/lab-api";
 import { BAGIAN_LIST } from "@/hooks/useBerandaData";
 import { rupiah } from "@/lib/format";
+import { pasangKatalogSksFn } from "@/lib/server-fns";
+import { PAKET_SKS } from "@/lib/katalog-sks";
 
 export const Route = createFileRoute("/_authed/master-pemeriksaan/")({
   validateSearch: (search) => ({
@@ -32,6 +36,37 @@ function MasterPage() {
   const [filter, setFilter] = useState(bagian || "all");
   const [q, setQ] = useState("");
   const [sheetOpen, setSheetOpen] = useState(false);
+  const pasangSks = useServerFn(pasangKatalogSksFn);
+  const [memasangSks, setMemasangSks] = useState(false);
+
+  async function katalogSks() {
+    const ok = window.confirm(
+      `Tambahkan katalog pemeriksaan fisik Surat Keterangan Sehat?\n\n` +
+        `• Paket "${PAKET_SKS.nama}" Rp ${PAKET_SKS.tarif.toLocaleString("id-ID")}: tinggi & berat badan, tekanan darah, nadi, fisik umum.\n` +
+        `• Item tambahan bertarif Rp 0: suhu, visus kanan/kiri, pendengaran, THT, gigi & mulut.\n\n` +
+        `Pemeriksaan yang sudah ada tidak ditimpa: hanya ditandai dasar surat sehat dan isian yang masih kosong dilengkapi.`
+    );
+    if (!ok) return;
+    setMemasangSks(true);
+    try {
+      const r = await pasangSks();
+      toast.success(
+        `Katalog SKS: ${r.dibuat.length} dibuat, ${r.ditandai.length} dilengkapi, ${r.sudahAda.length} sudah ada. ${r.paket}`,
+        { duration: 8000 }
+      );
+      if (r.bertarif.length) {
+        toast.warning(
+          `Item tambahan ini masih bertarif, ubah ke Rp 0 bila harga SKS ingin tetap: ${r.bertarif.join(", ")}`,
+          { duration: 12000 }
+        );
+      }
+      muat();
+    } catch (err) {
+      toast.error(err?.message || "Gagal memasang katalog SKS");
+    } finally {
+      setMemasangSks(false);
+    }
+  }
 
   useEffect(() => {
     if (bagian) setFilter(bagian);
@@ -58,7 +93,11 @@ function MasterPage() {
   const belumKode = useMemo(() => {
     const set = new Set();
     ranges.forEach((r) => {
-      if (String(r.teks_rujukan || "").toLowerCase().includes("(belum ditetapkan)")) {
+      if (
+        String(r.teks_rujukan || "")
+          .toLowerCase()
+          .includes("(belum ditetapkan)")
+      ) {
         set.add(r.test_kode);
       }
     });
@@ -123,9 +162,7 @@ function MasterPage() {
               </span>
             ) : null}
           </p>
-          <p className="truncate text-[11px] text-muted-foreground">
-            {r.jenis_spesimen || "—"}
-          </p>
+          <p className="truncate text-[11px] text-muted-foreground">{r.jenis_spesimen || "—"}</p>
         </div>
       ),
     },
@@ -139,9 +176,7 @@ function MasterPage() {
         const opsi = Array.isArray(r.opsi_hasil) ? r.opsi_hasil : [];
         if (!opsi.length) {
           return (
-            <span className="text-[11px] text-muted-foreground">
-              {r.nilai_normal_teks || "—"}
-            </span>
+            <span className="text-[11px] text-muted-foreground">{r.nilai_normal_teks || "—"}</span>
           );
         }
         return (
@@ -163,9 +198,7 @@ function MasterPage() {
       numeric: true,
       sortable: true,
       render: (r) =>
-        r.tarif === null || r.tarif === undefined || r.tarif === ""
-          ? "—"
-          : `Rp ${rupiah(r.tarif)}`,
+        r.tarif === null || r.tarif === undefined || r.tarif === "" ? "—" : `Rp ${rupiah(r.tarif)}`,
     },
     {
       key: "target_tat_menit",
@@ -208,6 +241,16 @@ function MasterPage() {
                   <Tags className="h-3.5 w-3.5" />
                   Pemetaan LOINC
                 </Link>
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5 text-[12px]"
+                disabled={memasangSks}
+                onClick={katalogSks}
+              >
+                <Stethoscope className="h-3.5 w-3.5" />
+                Katalog Surat Sehat
               </Button>
               <Button
                 size="sm"

@@ -22,6 +22,7 @@ import { CATATAN_APS, PENGIRIM_APS, labelAsalPerujuk, metaSumber } from "@/lib/k
 import { LABEL_PENJAMIN } from "@/lib/fktp-mitra";
 import { LABEL_LAYANAN_BPJS } from "@/lib/frekuensi-bpjs";
 import { umurTahun } from "@/lib/persetujuan";
+import { PAKET_SKS } from "@/lib/katalog-sks";
 import { LOKASI_DEFAULT, LOKASI_SAMPEL_KIRIMAN } from "@/lib/quicktext";
 import { WILAYAH_DEFAULT } from "@/lib/wilayah";
 import { tanggalJakarta } from "@/lib/waktu";
@@ -526,6 +527,22 @@ function PendaftaranPage() {
     });
     return hasil;
   }, [kunjunganPasien, tes]);
+
+  // Item fisik surat sehat bertarif 0 hanya bermakna bersama paketnya (tarif SKS satu harga).
+  const paketSks = useMemo(
+    () =>
+      paketMaster.find((p) => String(p.kode || "").toUpperCase() === PAKET_SKS.kode) ||
+      paketMaster.find((p) => (p.nama || "").toLowerCase() === PAKET_SKS.nama.toLowerCase()),
+    [paketMaster]
+  );
+  const fisikTanpaPaket = useMemo(() => {
+    const sehat = (t) => Array.isArray(t?.dasar_surat) && t.dasar_surat.includes("sehat_jasmani");
+    const adaPaketSehat = Object.values(paketDipilih).some((p) =>
+      (Array.isArray(p.test_kode) ? p.test_kode : []).some((k) => sehat(petaTest.get(k)))
+    );
+    if (adaPaketSehat) return [];
+    return Object.values(selected).filter((t) => sehat(t) && !(Number(t.tarif) > 0));
+  }, [paketDipilih, selected, petaTest]);
 
   /** Total tarif: paket memakai tarif paket, tes satuan di luar paket memakai tarif tes. */
   const biaya = useMemo(() => {
@@ -1055,6 +1072,23 @@ function PendaftaranPage() {
                           ? "Pastikan pasien memang ingin mengulang pemeriksaan ini."
                           : "Pastikan memang diminta ulang di surat pengantar."}
                       </p>
+                    </div>
+                  ) : null}
+                  {fisikTanpaPaket.length ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-300 bg-amber-50 px-2.5 py-2 text-[12px] text-amber-900">
+                      <span>
+                        <b>{fisikTanpaPaket.map((t) => t.nama).join(", ")}</b> bertarif Rp 0 — hanya
+                        berlaku bersama paket {PAKET_SKS.nama}.
+                      </span>
+                      {paketSks ? (
+                        <button
+                          type="button"
+                          onClick={() => togglePaket(paketSks)}
+                          className="h-7 shrink-0 rounded border border-amber-400 bg-white px-2 text-[11px] font-semibold hover:bg-amber-100"
+                        >
+                          Tambah paket {paketSks.nama}
+                        </button>
+                      ) : null}
                     </div>
                   ) : null}
                   {form.penjamin === "bpjs" ? <PeringatanBpjs peringatan={peringatanBpjs} /> : null}

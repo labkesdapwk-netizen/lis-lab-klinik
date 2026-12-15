@@ -50,7 +50,8 @@ export function FormHasilOrder({ orderId, onChanged }) {
       (res.items || []).forEach((it) => {
         awal[it.id] = {
           angka: it.hasil?.nilai_angka ?? "",
-          teks: it.hasil?.nilai_teks ?? "",
+          // Belum ada hasil: nilai bawaan master (mis. "Normal" untuk pemeriksaan fisik).
+          teks: it.hasil ? (it.hasil.nilai_teks ?? "") : it.test?.nilai_bawaan || "",
           catatan: it.hasil?.catatan ?? "",
           alat: it.hasil?.alat ?? it.test?.alat ?? "",
           // Belum ada hasil: pakai lot terakhir tes ini (analis ganti bila kit/lot baru).

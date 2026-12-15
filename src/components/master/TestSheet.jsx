@@ -51,6 +51,7 @@ const KOSONG = {
   kode_elabkesda: "",
   opsi_hasil: "",
   nilai_normal_teks: "",
+  nilai_bawaan: "",
   tes_narkoba: false,
   dasar_surat: [],
   dapat_dipesan: true,
@@ -119,6 +120,7 @@ export function TestSheet({ open, onOpenChange, test, onSaved }) {
             kode_elabkesda: test.kode_elabkesda || "",
             opsi_hasil: Array.isArray(test.opsi_hasil) ? test.opsi_hasil.join("\n") : "",
             nilai_normal_teks: test.nilai_normal_teks || "",
+            nilai_bawaan: test.nilai_bawaan || "",
             tes_narkoba: !!test.tes_narkoba,
             dasar_surat: Array.isArray(test.dasar_surat) ? test.dasar_surat : [],
             dapat_dipesan: test.dapat_dipesan !== false,
@@ -177,6 +179,7 @@ export function TestSheet({ open, onOpenChange, test, onSaved }) {
             kode_elabkesda: (form.kode_elabkesda || "").trim(),
             opsi_hasil: keOpsi(form.opsi_hasil),
             nilai_normal_teks: (form.nilai_normal_teks || "").trim(),
+            nilai_bawaan: (form.nilai_bawaan || "").trim(),
             tes_narkoba: !!form.tes_narkoba,
             dasar_surat: form.dasar_surat || [],
             dapat_dipesan: form.dapat_dipesan !== false,
@@ -530,9 +533,11 @@ export function TestSheet({ open, onOpenChange, test, onSaved }) {
                 onChange={(e) => set("jenis_spesimen", e.target.value)}
               />
               <datalist id="jenis-spesimen-pilihan">
-                {[JENIS_TANPA_SPESIMEN, "Darah EDTA", "Serum", "Urine", "Feses", "Sputum"].map((v) => (
-                  <option key={v} value={v} />
-                ))}
+                {[JENIS_TANPA_SPESIMEN, "Darah EDTA", "Serum", "Urine", "Feses", "Sputum"].map(
+                  (v) => (
+                    <option key={v} value={v} />
+                  )
+                )}
               </datalist>
             </Field>
           </div>
@@ -607,6 +612,17 @@ export function TestSheet({ open, onOpenChange, test, onSaved }) {
                 value={form.nilai_normal_teks}
                 maxLength={120}
                 onChange={(e) => set("nilai_normal_teks", e.target.value)}
+              />
+            </Field>
+            <Field
+              label="Nilai bawaan saat input hasil"
+              className="mt-3"
+              hint="Opsional, mis. Normal — langsung terisi di form input hasil (untuk pemeriksaan fisik); petugas cukup mengubah yang tidak normal. Kosongkan untuk tes lab."
+            >
+              <Input
+                value={form.nilai_bawaan}
+                maxLength={120}
+                onChange={(e) => set("nilai_bawaan", e.target.value)}
               />
             </Field>
           </div>
