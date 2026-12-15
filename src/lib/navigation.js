@@ -358,6 +358,11 @@ export const NAV_ITEMS = [
   { to: "/pengaturan", label: "Pengaturan", icon: Settings, visible: canManageMaster },
 ];
 
-export function navUntuk(user) {
-  return NAV_ITEMS.filter((item) => (item.visible ? item.visible(user) : true));
+export function navUntuk(user, { terimaOtomatis = false } = {}) {
+  return NAV_ITEMS.filter((item) => (item.visible ? item.visible(user) : true)).map((item) =>
+    // Penerimaan dicatat di buku ekspedisi: halaman tinggal untuk tolak, rekap & pemusnahan.
+    terimaOtomatis && item.to === "/penerimaan"
+      ? { ...item, label: "Spesimen (tolak/buang)" }
+      : item
+  );
 }

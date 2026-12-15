@@ -2,10 +2,12 @@ import { Fragment } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { navUntuk } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+import { useModePenerimaan } from "@/lib/useModePenerimaan";
 
 export function SidebarNav({ user, onNavigate }) {
   const { pathname } = useLocation();
-  const items = navUntuk(user);
+  const mode = useModePenerimaan();
+  const items = navUntuk(user, { terimaOtomatis: !!mode?.terima_otomatis });
 
   return (
     <div className="flex h-full flex-col">
@@ -24,8 +26,7 @@ export function SidebarNav({ user, onNavigate }) {
       <nav className="flex-1 space-y-0.5 overflow-y-auto p-2">
         {items.map((item, idx) => {
           const Icon = item.icon;
-          const active =
-            item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
+          const active = item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
           const judulGrup = item.grup && items[idx - 1]?.grup !== item.grup;
           return (
             <Fragment key={item.to}>

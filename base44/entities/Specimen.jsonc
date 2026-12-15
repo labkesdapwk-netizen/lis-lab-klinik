@@ -79,6 +79,10 @@
       "type": "string",
       "title": "Penerima (email)"
     },
+    "terima_otomatis": {
+      "type": "boolean",
+      "title": "Diterima otomatis saat sampling (penerimaan dicatat di buku ekspedisi)"
+    },
     "kondisi": {
       "type": "string",
       "title": "Kondisi spesimen",

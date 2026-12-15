@@ -32,9 +32,11 @@ import {
 import {
   ambilUlangSpesimen,
   simpanPenyimpanan,
+  modePenerimaan,
   simpanSampling,
   tandaiDibuang,
   terimaSpesimen,
+  terimaSpesimenTertunda,
   tolakSpesimen,
 } from "@/lib/spesimen.server";
 import {
@@ -472,6 +474,14 @@ export const simpanSamplingFn = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => simpanSampling(context.getBase44(), data));
+
+export const modePenerimaanFn = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => modePenerimaan(context.getBase44()));
+
+export const terimaSpesimenTertundaFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => terimaSpesimenTertunda(context.getBase44()));
 
 export const terimaSpesimenFn = createServerFn({ method: "POST" })
   .middleware([requireUser])

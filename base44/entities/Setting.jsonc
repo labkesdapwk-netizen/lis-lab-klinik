@@ -39,6 +39,11 @@
       "default": false,
       "title": "Blokir input hasil bila QC belum diterima"
     },
+    "terima_otomatis_saat_sampling": {
+      "type": "boolean",
+      "default": false,
+      "title": "Penerimaan spesimen di aplikasi dimatikan (spesimen otomatis diterima saat sampling)"
+    },
     "lokasi_suhu": {
       "type": "array",
       "title": "Lokasi pemantauan suhu",
