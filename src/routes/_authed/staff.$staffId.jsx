@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Loader2, Save } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
+import { PanelPinPetugas } from "@/components/staff/PanelPinPetugas";
 import { MasaBerlakuBadge } from "@/components/common/StatusBadge";
 import { Field, Textarea } from "@/components/common/Field";
 import { BerkasField } from "@/components/staff/BerkasField";
@@ -179,6 +180,12 @@ function KartuStaffPage() {
         ) : null}
       </Panel>
 
+      {boleh ? (
+        <div className="mt-3">
+          <PanelPinPetugas staff={staff} />
+        </div>
+      ) : null}
+
       <div className="mt-3">
         <Panel
           title="Uraian tugas"
@@ -269,12 +276,7 @@ function KartuStaffPage() {
         <RiwayatPelatihan staff={staff} boleh={boleh} bolehBerkas={boleh} />
       </div>
 
-      <StaffSheet
-        open={openSheet}
-        onOpenChange={setOpenSheet}
-        staff={staff}
-        onSaved={muat}
-      />
+      <StaffSheet open={openSheet} onOpenChange={setOpenSheet} staff={staff} onSaved={muat} />
     </div>
   );
 }

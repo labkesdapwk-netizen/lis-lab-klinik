@@ -1,6 +1,7 @@
 import { createClientFromRequest, getAccessToken } from "@base44/sdk";
 import { createMiddleware } from "@tanstack/react-start";
 import { getRequest, setResponseStatus } from "@tanstack/react-start/server";
+import { tokenPetugas } from "@/lib/petugas";
 
 // Both middlewares hand handlers the same lazy `context.getBase44()`: a
 // function, not the client, because the client needs the platform headers and
@@ -18,14 +19,18 @@ const withGetBase44 = (next, request = getRequest()) => {
 export const authMiddleware = createMiddleware({ type: "function" })
   .client(async ({ next }) => {
     const token = typeof window === "undefined" ? null : getAccessToken();
-    return next({ headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    // Akun bersama: petugas aktif (hasil PIN) ikut dikirim agar tercatat sebagai pelaku.
+    const petugas = typeof window === "undefined" ? null : tokenPetugas();
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    if (petugas) headers["x-lis-petugas"] = petugas;
+    return next({ headers });
   })
   .server(({ next }) => withGetBase44(next));
 
 // Applied to every request by src/start.js, so a server route handler
 // (`server.handlers`) receives the same `context.getBase44()` as a server function.
-export const base44RequestMiddleware = createMiddleware({ type: "request" }).server(({ next, request }) =>
-  withGetBase44(next, request),
+export const base44RequestMiddleware = createMiddleware({ type: "request" }).server(
+  ({ next, request }) => withGetBase44(next, request)
 );
 
 // Only an auth rejection means "not signed in"; outages and rate limits propagate as themselves.
@@ -41,20 +46,24 @@ const currentUser = (context) =>
 // Neither middleware authenticates anyone. Add this to a server function that
 // needs a signed-in caller; it rejects anonymous callers and sets `context.user`:
 //   createServerFn().middleware([requireUser]).handler(({ context }) => context.user.id)
-export const requireUser = createMiddleware({ type: "function" }).server(async ({ next, context }) => {
-  const user = await currentUser(context);
-  if (!user) {
-    setResponseStatus(401);
-    throw Object.assign(new Error("Unauthorized"), { status: 401, code: "UNAUTHORIZED" });
+export const requireUser = createMiddleware({ type: "function" }).server(
+  async ({ next, context }) => {
+    const user = await currentUser(context);
+    if (!user) {
+      setResponseStatus(401);
+      throw Object.assign(new Error("Unauthorized"), { status: 401, code: "UNAUTHORIZED" });
+    }
+    return next({ context: { user } });
   }
-  return next({ context: { user } });
-});
+);
 
 // The same for a server route: `server: { middleware: [requireUserRoute], handlers }` answers
 // anonymous callers with 401 and sets `context.user`. Only on src/routes/api/* files: a route's
 // middleware also runs for every route under it, and page navigations carry no token.
-export const requireUserRoute = createMiddleware({ type: "request" }).server(async ({ next, context }) => {
-  const user = await currentUser(context);
-  if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  return next({ context: { user } });
-});
+export const requireUserRoute = createMiddleware({ type: "request" }).server(
+  async ({ next, context }) => {
+    const user = await currentUser(context);
+    if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    return next({ context: { user } });
+  }
+);

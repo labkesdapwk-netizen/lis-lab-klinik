@@ -10,6 +10,14 @@ function daftar(res) {
 }
 
 async function petugas(svc, me) {
+  // Akun bersama: petugas aktif (PIN) yang menjelaskan, bukan pemilik akun komputer.
+  if (me.petugas) {
+    return {
+      petugas_email: me.email,
+      petugas_nama: me.petugas.nama,
+      petugas_nip: me.petugas.nip || "",
+    };
+  }
   const st = daftar(
     await svc.entities.Staff.filter(
       { user_email: me.email, is_deleted: { $ne: true } },

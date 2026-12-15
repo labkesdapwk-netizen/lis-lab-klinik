@@ -7,7 +7,9 @@ import {
   setPeranLaboratorium,
   undangPengguna as undangPenggunaServer,
   resetPasswordPengguna as resetPasswordPenggunaServer,
+  setAkunBersama,
 } from "@/lib/users.server";
+import { aturPin, daftarPetugas, hapusPin, masukPetugas, statusPin } from "@/lib/petugas.server";
 import {
   cariPasienKontak,
   cariPasienKunci,
@@ -201,6 +203,37 @@ export const undangPenggunaFn = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => undangPenggunaServer(context.getBase44(), data));
+
+export const setAkunBersamaFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ userId: z.string().min(1), aktif: z.boolean() }))
+  .handler(async ({ data, context }) => setAkunBersama(context.getBase44(), data));
+
+// ——— Petugas aktif (akun bersama + PIN) ———
+
+export const daftarPetugasFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => daftarPetugas(context.getBase44()));
+
+export const masukPetugasFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ staff_id: z.string().min(1).max(80), pin: z.string().max(12) }))
+  .handler(async ({ data, context }) => masukPetugas(context.getBase44(), data));
+
+export const statusPinFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ staff_id: z.string().min(1).max(80) }))
+  .handler(async ({ data, context }) => statusPin(context.getBase44(), data));
+
+export const aturPinFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ staff_id: z.string().min(1).max(80), pin: z.string().max(12) }))
+  .handler(async ({ data, context }) => aturPin(context.getBase44(), data));
+
+export const hapusPinFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ staff_id: z.string().min(1).max(80) }))
+  .handler(async ({ data, context }) => hapusPin(context.getBase44(), data));
 
 export const resetPasswordPenggunaFn = createServerFn({ method: "POST" })
   .middleware([requireUser])

@@ -2,6 +2,10 @@
   "name": "Result",
   "type": "object",
   "properties": {
+    "pemeriksa_staff_id": { "type": "string", "title": "Pemeriksa (ID staf, akun bersama)" },
+    "pemeriksa_nama": { "type": "string", "title": "Pemeriksa (nama petugas aktif)" },
+    "verifikator_staff_id": { "type": "string", "title": "Verifikator (ID staf, akun bersama)" },
+    "verifikator_nama": { "type": "string", "title": "Verifikator (nama petugas aktif)" },
     "order_item_id": {
       "type": "string",
       "title": "ID item pemeriksaan"

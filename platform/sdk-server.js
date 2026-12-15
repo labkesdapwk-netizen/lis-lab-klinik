@@ -4,7 +4,10 @@ import { createServerClient, tokenFromRequest } from "./core.js";
 
 /** Klien yang bertindak sebagai pengunjung (token dari header Authorization). */
 export function createClientFromRequest(request) {
-  return createServerClient({ token: tokenFromRequest(request) });
+  return createServerClient({
+    token: tokenFromRequest(request),
+    petugasToken: request?.headers?.get?.("x-lis-petugas") || null,
+  });
 }
 
 export function createClient({ token } = {}) {

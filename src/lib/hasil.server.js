@@ -215,14 +215,8 @@ export async function muatHasilKerja(base44, { order_id }) {
       { order_id, is_deleted: { $ne: true } },
       { sort: "-versi", limit: 300 }
     ),
-    svc.entities.Specimen.filter(
-      { order_id, is_deleted: { $ne: true } },
-      { limit: 100 }
-    ),
-    svc.entities.CriticalReport.filter(
-      { order_id, is_deleted: { $ne: true } },
-      { limit: 200 }
-    ),
+    svc.entities.Specimen.filter({ order_id, is_deleted: { $ne: true } }, { limit: 100 }),
+    svc.entities.CriticalReport.filter({ order_id, is_deleted: { $ne: true } }, { limit: 200 }),
     cekSip(svc, me?.email),
   ]);
 
@@ -234,7 +228,10 @@ export async function muatHasilKerja(base44, { order_id }) {
     const ada = perItem.get(h.order_item_id);
     if (!ada || (h.versi || 1) > (ada.versi || 1)) perItem.set(h.order_item_id, h);
   });
-  const konf = await konfigurasi(svc, daftarItem.map((i) => i.test_kode));
+  const konf = await konfigurasi(
+    svc,
+    daftarItem.map((i) => i.test_kode)
+  );
   const usia = usiaHari(order.tgl_lahir);
   const prev = await hasilSebelumnya(
     svc,
@@ -278,13 +275,13 @@ export async function simpanHasil(base44, { order_id, hasil }) {
   if (order.status === "batal") throw new Error("Order dibatalkan — hasil tidak dapat diisi.");
 
   const items = daftar(
-    await svc.entities.OrderItem.filter(
-      { order_id, is_deleted: { $ne: true } },
-      { limit: 200 }
-    )
+    await svc.entities.OrderItem.filter({ order_id, is_deleted: { $ne: true } }, { limit: 200 })
   );
   const petaItem = new Map(items.map((i) => [i.id, i]));
-  const konf = await konfigurasi(svc, items.map((i) => i.test_kode));
+  const konf = await konfigurasi(
+    svc,
+    items.map((i) => i.test_kode)
+  );
   const usia = usiaHari(order.tgl_lahir);
   const lama = daftar(
     await svc.entities.Result.filter(
@@ -297,9 +294,7 @@ export async function simpanHasil(base44, { order_id, hasil }) {
   // Penguncian hasil (PM 1.7): hanya bila pengaturan diaktifkan.
   await cekBlokirQc(svc, {
     tests: konf.test,
-    kodes: (hasil || [])
-      .map((h) => petaItem.get(h.order_item_id)?.test_kode)
-      .filter(Boolean),
+    kodes: (hasil || []).map((h) => petaItem.get(h.order_item_id)?.test_kode).filter(Boolean),
   });
 
   const now = new Date().toISOString();
@@ -342,6 +337,8 @@ export async function simpanHasil(base44, { order_id, hasil }) {
       lot_reagen: String(masuk.lot_reagen || "").trim(),
       catatan: String(masuk.catatan || "").trim(),
       pemeriksa_email: me.email,
+      pemeriksa_staff_id: me.petugas?.staff_id || "",
+      pemeriksa_nama: me.petugas?.nama || "",
       waktu_hasil: now,
       status: "diperiksa",
       versi: ada?.versi || 1,
@@ -378,10 +375,7 @@ export async function verifikasiHasil(base44, { order_id }) {
   const svc = base44.asServiceRole;
   const order = await svc.entities.Order.get(order_id);
   const items = daftar(
-    await svc.entities.OrderItem.filter(
-      { order_id, is_deleted: { $ne: true } },
-      { limit: 200 }
-    )
+    await svc.entities.OrderItem.filter({ order_id, is_deleted: { $ne: true } }, { limit: 200 })
   );
   const hasil = daftar(
     await svc.entities.Result.filter(
@@ -406,6 +400,8 @@ export async function verifikasiHasil(base44, { order_id }) {
       data: {
         status: "diverifikasi",
         verifikator_email: me.email,
+        verifikator_staff_id: me.petugas?.staff_id || "",
+        verifikator_nama: me.petugas?.nama || "",
         waktu_verifikasi: now,
       },
     });
@@ -436,10 +432,7 @@ export async function validasiHasil(base44, { order_id }) {
 
   const order = await svc.entities.Order.get(order_id);
   const items = daftar(
-    await svc.entities.OrderItem.filter(
-      { order_id, is_deleted: { $ne: true } },
-      { limit: 200 }
-    )
+    await svc.entities.OrderItem.filter({ order_id, is_deleted: { $ne: true } }, { limit: 200 })
   );
   const semua = daftar(
     await svc.entities.Result.filter(
@@ -502,7 +495,10 @@ export async function validasiHasil(base44, { order_id }) {
 }
 
 /** Koreksi hasil tervalidasi: versi baru + catatan revisi, hasil lama menjadi "direvisi". */
-export async function koreksiHasil(base44, { result_id, nilai_angka, nilai_teks, catatan, alasan }) {
+export async function koreksiHasil(
+  base44,
+  { result_id, nilai_angka, nilai_teks, catatan, alasan }
+) {
   const me = await base44.auth.me();
   if (!(me?.role === "admin" || me?.lab_role === "validator")) {
     throw tolakAkses("Hanya validator yang dapat mengoreksi hasil.");
@@ -564,6 +560,8 @@ export async function koreksiHasil(base44, { result_id, nilai_angka, nilai_teks,
       lot_reagen: lama.lot_reagen || "",
       catatan: String(catatan || "").trim(),
       pemeriksa_email: me.email,
+      pemeriksa_staff_id: me.petugas?.staff_id || "",
+      pemeriksa_nama: me.petugas?.nama || "",
       waktu_hasil: now,
       status: "diperiksa",
       versi: versiBaru,
@@ -679,10 +677,7 @@ export async function daftarValidasi(base44) {
   if (!orderIds.length) return { sip, orders: [] };
 
   const [orders, items, semuaHasil, laporan] = await Promise.all([
-    svc.entities.Order.filter(
-      { id: { $in: orderIds }, is_deleted: { $ne: true } },
-      { limit: 200 }
-    ),
+    svc.entities.Order.filter({ id: { $in: orderIds }, is_deleted: { $ne: true } }, { limit: 200 }),
     svc.entities.OrderItem.filter(
       { order_id: { $in: orderIds }, is_deleted: { $ne: true } },
       { sort: "bagian", limit: 1000 }
@@ -700,7 +695,10 @@ export async function daftarValidasi(base44) {
   const daftarOrder = daftar(orders);
   const daftarItem = daftar(items);
   const daftarHasil = daftar(semuaHasil);
-  const konf = await konfigurasi(svc, daftarItem.map((i) => i.test_kode));
+  const konf = await konfigurasi(
+    svc,
+    daftarItem.map((i) => i.test_kode)
+  );
   const prev = await hasilSebelumnya(
     svc,
     [...new Set(daftarOrder.map((o) => o.patient_id).filter(Boolean))],

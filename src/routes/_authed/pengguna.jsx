@@ -9,7 +9,12 @@ import { InviteUserDialog } from "@/components/pengguna/InviteUserDialog";
 import { PasswordSementaraDialog } from "@/components/pengguna/PasswordSementaraDialog";
 import { useAuth } from "@/lib/AuthContext";
 import { canManageUsers, labelPeran, LAB_ROLES } from "@/lib/roles";
-import { daftarPenggunaFn, resetPasswordPenggunaFn, setPeranFn } from "@/lib/server-fns";
+import {
+  daftarPenggunaFn,
+  resetPasswordPenggunaFn,
+  setAkunBersamaFn,
+  setPeranFn,
+} from "@/lib/server-fns";
 import { formatTanggal } from "@/lib/format";
 
 export const Route = createFileRoute("/_authed/pengguna")({
@@ -22,6 +27,7 @@ function PenggunaPage() {
   const boleh = canManageUsers(user);
   const daftar = useServerFn(daftarPenggunaFn);
   const setPeran = useServerFn(setPeranFn);
+  const setBersama = useServerFn(setAkunBersamaFn);
   const resetPw = useServerFn(resetPasswordPenggunaFn);
   const [pwInfo, setPwInfo] = useState(null);
 
@@ -50,13 +56,35 @@ function PenggunaPage() {
   }, [boleh, muat]);
 
   async function resetPassword(u) {
-    if (!window.confirm(`Buat password sementara baru untuk ${u.email}? Password lamanya tidak berlaku lagi.`)) return;
+    if (
+      !window.confirm(
+        `Buat password sementara baru untuk ${u.email}? Password lamanya tidak berlaku lagi.`
+      )
+    )
+      return;
     setMenyimpan(u.id);
     try {
       const res = await resetPw({ data: { userId: u.id } });
       setPwInfo({ judul: "Password direset", email: res.email, password: res.password_sementara });
     } catch (err) {
       toast.error(err?.message || "Gagal mereset password");
+    } finally {
+      setMenyimpan("");
+    }
+  }
+
+  async function ubahBersama(u, aktif) {
+    setMenyimpan(u.id);
+    try {
+      await setBersama({ data: { userId: u.id, aktif } });
+      setUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, akun_bersama: aktif } : x)));
+      toast.success(
+        aktif
+          ? `${u.email} jadi akun bersama — petugas wajib pilih nama + PIN`
+          : `${u.email} jadi akun pribadi`
+      );
+    } catch (err) {
+      toast.error(err?.message || "Gagal mengubah jenis akun");
     } finally {
       setMenyimpan("");
     }
@@ -128,7 +156,10 @@ function PenggunaPage() {
               ))
             ) : users.length === 0 ? (
               <tr>
-                <td colSpan={5} className="border-t border-border px-3 py-8 text-center text-muted-foreground">
+                <td
+                  colSpan={5}
+                  className="border-t border-border px-3 py-8 text-center text-muted-foreground"
+                >
                   Belum ada pengguna terdaftar.
                 </td>
               </tr>
@@ -163,6 +194,15 @@ function PenggunaPage() {
                         {u.lab_role ? labelPeran(u.lab_role) : ""}
                       </span>
                     </div>
+                    <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <input
+                        type="checkbox"
+                        checked={!!u.akun_bersama}
+                        disabled={menyimpan === u.id}
+                        onChange={(e) => ubahBersama(u, e.target.checked)}
+                      />
+                      Akun bersama (per komputer) — wajib pilih petugas + PIN
+                    </label>
                   </td>
                   <td className="tnum border-t border-border px-3 py-2 text-[12px] text-muted-foreground">
                     {formatTanggal(u.created_date)}
@@ -188,10 +228,17 @@ function PenggunaPage() {
 
       <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
         Peran menentukan menu dan hak ubah data. Admin dapat mengelola pengguna, master, dan log
-        audit; mutu dapat mengelola master dan melihat log audit.
+        audit; mutu dapat mengelola master dan melihat log audit. Akun bersama dipakai satu komputer
+        (mis. sampling@…): setiap petugas memilih namanya dan memasukkan PIN (diatur di Data Staff).
+        Admin, validator, dan dokter wajib memakai akun pribadi.
       </p>
 
-      <InviteUserDialog open={openInvite} onOpenChange={setOpenInvite} onInvited={muat} onPassword={setPwInfo} />
+      <InviteUserDialog
+        open={openInvite}
+        onOpenChange={setOpenInvite}
+        onInvited={muat}
+        onPassword={setPwInfo}
+      />
       <PasswordSementaraDialog info={pwInfo} onClose={() => setPwInfo(null)} />
     </div>
   );
