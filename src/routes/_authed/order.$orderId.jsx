@@ -59,13 +59,14 @@ import { metaSumber } from "@/lib/konsul";
 
 export const Route = createFileRoute("/_authed/order/$orderId")({
   component: OrderDetail,
-  validateSearch: (s) => ({ konsen: s.konsen }),
+  validateSearch: (s) => ({ konsen: s.konsen, label: s.label }),
   head: () => ({ meta: [{ title: "Detail Order · LIS Labkes Purwakarta" }] }),
 });
 
 function OrderDetail() {
   const { orderId } = Route.useParams();
-  const { konsen } = Route.useSearch();
+  const { konsen, label } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const { user } = useAuth();
   const boleh = canRegister(user);
   const canSpecimen = canHandleSpecimen(user);
@@ -111,9 +112,11 @@ function OrderDetail() {
 
   const muatKirim = useCallback(async () => {
     if (!bolehSatusehat) return;
-    const rows = await daftarAktif("SatusehatSubmission", { order_id: orderId }, { limit: 1 }).catch(
-      () => []
-    );
+    const rows = await daftarAktif(
+      "SatusehatSubmission",
+      { order_id: orderId },
+      { limit: 1 }
+    ).catch(() => []);
     setSubmission(rows[0] || null);
   }, [bolehSatusehat, orderId]);
 
@@ -121,30 +124,33 @@ function OrderDetail() {
     muatKirim();
   }, [muatKirim]);
 
-  const muat = useCallback(async (senyap) => {
-    if (!senyap) setLoading(true);
-    try {
-      const o = await base44.entities.Order.get(orderId).catch(() => null);
-      setOrder(o);
-      if (o) {
-        setStatus(o.status);
-        const [it, c, sp, pl, hv] = await Promise.all([
-          daftarAktif("OrderItem", { order_id: orderId }, { sort: "bagian", limit: 200 }),
-          daftarAktif("Consent", { order_id: orderId }, { limit: 1 }),
-          daftarAktif("Specimen", { order_id: orderId }, { sort: "created_date", limit: 100 }),
-          daftarAktif("PrintLog", { order_id: orderId }, { sort: "waktu_cetak", limit: 100 }),
-          daftarAktif("Handover", { order_id: orderId }, { sort: "waktu_serah", limit: 20 }),
-        ]);
-        setItems(it);
-        setConsent(c[0] || null);
-        setSpecimens(sp);
-        setPrintLogs(pl);
-        setHandovers(hv);
+  const muat = useCallback(
+    async (senyap) => {
+      if (!senyap) setLoading(true);
+      try {
+        const o = await base44.entities.Order.get(orderId).catch(() => null);
+        setOrder(o);
+        if (o) {
+          setStatus(o.status);
+          const [it, c, sp, pl, hv] = await Promise.all([
+            daftarAktif("OrderItem", { order_id: orderId }, { sort: "bagian", limit: 200 }),
+            daftarAktif("Consent", { order_id: orderId }, { limit: 1 }),
+            daftarAktif("Specimen", { order_id: orderId }, { sort: "created_date", limit: 100 }),
+            daftarAktif("PrintLog", { order_id: orderId }, { sort: "waktu_cetak", limit: 100 }),
+            daftarAktif("Handover", { order_id: orderId }, { sort: "waktu_serah", limit: 20 }),
+          ]);
+          setItems(it);
+          setConsent(c[0] || null);
+          setSpecimens(sp);
+          setPrintLogs(pl);
+          setHandovers(hv);
+        }
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
-    }
-  }, [orderId]);
+    },
+    [orderId]
+  );
 
   useEffect(() => {
     muat();
@@ -169,6 +175,18 @@ function OrderDetail() {
       alive = false;
     };
   }, [consent?.tanda_tangan]);
+
+  // Baru disimpan dari pendaftaran: label langsung dicetak sekali tanpa klik tambahan.
+  const sudahCetakOtomatis = useRef(false);
+  useEffect(() => {
+    if (!label || sudahCetakOtomatis.current || loading || !order) return;
+    const daftar = spesimenBerlabel(specimens);
+    if (!daftar.length) return;
+    sudahCetakOtomatis.current = true;
+    setCetakLabel(daftar);
+    // Hapus tanda dari URL agar muat ulang halaman tidak mencetak lagi.
+    navigate({ search: (p) => ({ ...p, label: undefined }), replace: true });
+  }, [label, loading, order, specimens, navigate]);
 
   useEffect(() => {
     if (konsen && order && !sudahBuka.current) {
@@ -292,7 +310,9 @@ function OrderDetail() {
               size="sm"
               className="h-8 gap-1.5 border-emerald-300 text-[12px] text-emerald-800"
               disabled={!bolehCetak}
-              title={bolehCetak ? JENIS_SURAT[jenis].judul : "Aktif setelah order selesai divalidasi"}
+              title={
+                bolehCetak ? JENIS_SURAT[jenis].judul : "Aktif setelah order selesai divalidasi"
+              }
               onClick={() => setSuratJenis(jenis)}
             >
               <ShieldCheck className="h-3.5 w-3.5" />
@@ -389,8 +409,8 @@ function OrderDetail() {
 
       {order.status === "menunggu_bayar" ? (
         <div className="mb-3 rounded border border-yellow-300 bg-yellow-50 px-3 py-2 text-[12px] font-semibold text-yellow-900">
-          Menunggu pembayaran di kasir — sampel baru dapat diambil setelah tagihan lunas, dibebaskan,
-          atau ditagihkan ke instansi.
+          Menunggu pembayaran di kasir — sampel baru dapat diambil setelah tagihan lunas,
+          dibebaskan, atau ditagihkan ke instansi.
         </div>
       ) : null}
 
@@ -418,7 +438,9 @@ function OrderDetail() {
               </option>
             ))}
           </select>
-          {savingStatus ? <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" /> : null}
+          {savingStatus ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+          ) : null}
         </div>
       ) : null}
 

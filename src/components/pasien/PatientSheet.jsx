@@ -370,9 +370,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
             <DialogTitle className="text-[15px]">
               {dasar ? `Ubah pasien · ${dasar.no_rm || ""}` : "Pasien baru"}
             </DialogTitle>
-            <DialogDescription className="text-[12px]">
-              Mulai dari NIK.
-            </DialogDescription>
+            <DialogDescription className="text-[12px]">Mulai dari NIK.</DialogDescription>
           </DialogHeader>
 
           <div ref={gulirRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
@@ -428,9 +426,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                 onChange={(e) => ubahNik(e.target.value)}
               />
               <span className="mt-1 flex items-start justify-between gap-2 text-[11px]">
-                <span className="text-muted-foreground">
-                  Wajib, sesuai KTP/KK
-                </span>
+                <span className="text-muted-foreground">Wajib, sesuai KTP/KK</span>
                 <span
                   className={`tnum shrink-0 font-semibold ${
                     nikDigit === 16 ? "text-emerald-600" : "text-muted-foreground"
@@ -553,7 +549,11 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                     <span className="mb-1 block text-[12px] font-semibold text-foreground">
                       Jenis kelamin<span className="ml-0.5 text-red-600">*</span>
                     </span>
-                    <div role="radiogroup" aria-label="Jenis kelamin" className="grid grid-cols-2 gap-1.5">
+                    <div
+                      role="radiogroup"
+                      aria-label="Jenis kelamin"
+                      className="grid grid-cols-2 gap-1.5"
+                    >
                       {[
                         ["L", "Laki-laki"],
                         ["P", "Perempuan"],
@@ -588,23 +588,30 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                 </div>
 
                 {dewasa ? (
-                  <Field
-                    label="Status perkawinan"
-                    required
-                    hint="Untuk sapaan Ny./Nn."
-                  >
-                    <select
-                      className="h-9 w-full rounded border border-input bg-white px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"
-                      value={form.status_perkawinan || ""}
-                      onChange={(e) => set("status_perkawinan", e.target.value)}
+                  <Field label="Status perkawinan" required hint="Untuk sapaan Ny./Nn.">
+                    <div
+                      role="radiogroup"
+                      aria-label="Status perkawinan"
+                      className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
                     >
-                      <option value="">— Pilih status perkawinan —</option>
-                      {STATUS_KAWIN.map((s) => (
-                        <option key={s} value={s}>
-                          {LABEL_STATUS_KAWIN[s]}
-                        </option>
+                      {STATUS_KAWIN.map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          role="radio"
+                          aria-checked={form.status_perkawinan === v}
+                          onClick={() => set("status_perkawinan", v)}
+                          className={cn(
+                            "h-9 rounded border text-[13px] font-semibold transition-colors",
+                            form.status_perkawinan === v
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-input bg-white hover:bg-muted"
+                          )}
+                        >
+                          {LABEL_STATUS_KAWIN[v]}
+                        </button>
                       ))}
-                    </select>
+                    </div>
                   </Field>
                 ) : null}
 
