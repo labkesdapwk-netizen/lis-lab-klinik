@@ -1,7 +1,7 @@
 // Alur hasil pemeriksaan: input, verifikasi, validasi, koreksi, dan lapor kritis.
 // Semua penulisan lewat auditedWrite (waktu & pelaku diisi server).
 import { tanpaSpesimen } from "@/lib/spesimen";
-import { auditedWrite } from "@/lib/lab.server";
+import { auditedWrite, catatAudit, wajibPetugas } from "@/lib/lab.server";
 import { bolehSelesaikan } from "@/lib/selesai.server";
 import { cekBlokirQc } from "@/lib/qc.server";
 import { sisaHari } from "@/lib/format";
@@ -732,4 +732,84 @@ export async function daftarValidasi(base44) {
     });
 
   return { sip, orders: paket };
+}
+
+// ——— Alarm hasil kritis (suara di komputer lab) ———
+
+const PERAN_ALARM = ["admin", "analis", "validator"];
+const TAHAP_KRITIS = ["diperiksa", "diverifikasi", "divalidasi"];
+
+function perluAlarm(me) {
+  if (!(me?.role === "admin" || PERAN_ALARM.includes(me?.lab_role))) {
+    throw tolakAkses("Alarm hasil kritis hanya untuk analis, validator, dan admin.");
+  }
+}
+
+/** Hasil kritis 3 hari terakhir yang belum dilaporkan (CriticalReport) — untuk alarm. */
+export async function alarmKritis(base44) {
+  const me = await base44.auth.me();
+  perluAlarm(me);
+  const svc = base44.asServiceRole;
+  const sejak = new Date(Date.now() - 3 * 86400000).toISOString();
+  const hasil = daftar(
+    await svc.entities.Result.filter(
+      {
+        is_kritis: true,
+        is_deleted: { $ne: true },
+        status: { $in: TAHAP_KRITIS },
+        created_date: { $gte: sejak },
+      },
+      { sort: "-created_date", limit: 100 }
+    )
+  );
+  if (!hasil.length) return { items: [] };
+  const lapor = daftar(
+    await svc.entities.CriticalReport.filter(
+      { result_id: { $in: hasil.map((h) => h.id) }, is_deleted: { $ne: true } },
+      { limit: 200 }
+    )
+  );
+  const sudah = new Set(lapor.map((r) => r.result_id));
+  return {
+    items: hasil
+      .filter((h) => !sudah.has(h.id))
+      .map((h) => ({
+        id: h.id,
+        order_id: h.order_id,
+        no_lab: h.no_lab || "",
+        test_nama: h.test_nama || "",
+        nilai: teksHasil(h),
+        satuan: h.satuan || "",
+        flag: h.flag || "",
+        status: h.status,
+        waktu: h.waktu_hasil || h.created_date,
+        ditangani_nama: h.kritis_ditangani_nama || "",
+        ditangani_waktu: h.kritis_ditangani_waktu || "",
+      })),
+  };
+}
+
+/** "Saya tangani": hentikan bunyi alarm 10 menit di semua komputer (laporan tetap wajib). */
+export async function tanganiKritis(base44, { result_id }) {
+  const me = await base44.auth.me();
+  perluAlarm(me);
+  wajibPetugas(me);
+  const svc = base44.asServiceRole;
+  const h = await svc.entities.Result.get(result_id).catch(() => null);
+  if (!h?.is_kritis) throw new Error("Hasil kritis tidak ditemukan.");
+  const isi = {
+    kritis_ditangani_oleh: me.email,
+    kritis_ditangani_nama: String(me.full_name || "").trim() || me.email,
+    kritis_ditangani_waktu: new Date().toISOString(),
+  };
+  await svc.entities.Result.update(h.id, isi);
+  await catatAudit(svc, {
+    tabel: "Result",
+    record_id: h.id,
+    aksi: "tangani_kritis",
+    data_baru: { no_lab: h.no_lab, test: h.test_nama, ...isi },
+    user_email: me.email,
+    petugas: me.petugas,
+  });
+  return { ok: true };
 }

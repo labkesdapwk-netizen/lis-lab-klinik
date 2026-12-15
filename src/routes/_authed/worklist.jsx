@@ -1,7 +1,7 @@
 import { STATUS_SIAP_PERIKSA, tanpaSpesimen } from "@/lib/spesimen";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ClipboardCheck, FileUp, Printer } from "lucide-react";
+import { BellRing, ClipboardCheck, FileUp, Printer } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTable } from "@/components/data/DataTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -29,6 +29,7 @@ import {
 } from "@/lib/worklist";
 import { cn } from "@/lib/utils";
 import { PilihanTampilan, gayaBesar, useTampilan } from "@/components/common/PilihanTampilan";
+import { tesAlarmKritis } from "@/components/hasil/AlarmKritis";
 
 export const Route = createFileRoute("/_authed/worklist")({
   component: WorklistPage,
@@ -440,7 +441,20 @@ function WorklistPage() {
           </Select>
         </Field>
         <div className="ml-auto flex flex-col items-end gap-1 pb-0.5">
-          <PilihanTampilan nilai={tampilan} onUbah={ubahTampilan} />
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-8"
+              onClick={() => tesAlarmKritis()}
+              title="Pastikan speaker komputer ini menyala: alarm hasil kritis berbunyi dari sini"
+            >
+              <BellRing className="h-4 w-4" />
+              Tes alarm
+            </Button>
+            <PilihanTampilan nilai={tampilan} onUbah={ubahTampilan} />
+          </div>
           <p className="text-[11px] text-muted-foreground">
             {tampil.length} order · {hasilBelum} hasil belum diisi
           </p>

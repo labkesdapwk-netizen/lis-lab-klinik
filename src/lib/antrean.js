@@ -88,6 +88,25 @@ function bunyiBel(ctx) {
   return new Promise((r) => setTimeout(r, 1500));
 }
 
+/** Bunyi peringatan tegas: dua rangkaian tiga bip tinggi (alarm hasil kritis). */
+function bunyiDarurat(ctx) {
+  if (!ctx) return Promise.resolve();
+  const bip = (mulai) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "square";
+    osc.frequency.value = 1180;
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime + mulai);
+    gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + mulai + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + mulai + 0.18);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(ctx.currentTime + mulai);
+    osc.stop(ctx.currentTime + mulai + 0.2);
+  };
+  [0, 0.25, 0.5, 1.1, 1.35, 1.6].forEach(bip);
+  return new Promise((r) => setTimeout(r, 2100));
+}
+
 /** Membuat pemutar suara. Harus dibuat setelah ada klik/sentuhan (aturan autoplay browser). */
 export function buatPengumum() {
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -116,6 +135,15 @@ export function buatPengumum() {
     sapa(teks) {
       antre = antre.then(async () => {
         await ctx?.resume?.();
+        await ucap(teks);
+      });
+      return antre;
+    },
+    /** Bunyi darurat lalu ucapan (alarm hasil kritis). */
+    alarm(teks) {
+      antre = antre.then(async () => {
+        await ctx?.resume?.();
+        await bunyiDarurat(ctx);
         await ucap(teks);
       });
       return antre;

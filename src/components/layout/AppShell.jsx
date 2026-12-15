@@ -4,7 +4,8 @@ import { SidebarNav } from "@/components/layout/SidebarNav";
 import { TopBar } from "@/components/layout/TopBar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { canKasir } from "@/lib/roles";
+import { canAksesWorklist, canKasir } from "@/lib/roles";
+import { AlarmKritis } from "@/components/hasil/AlarmKritis";
 import { PemberitahuanQris } from "@/components/kasir/PemberitahuanQris";
 
 const kunciCiut = (email) => `lis.sidebar.ciut.${email || "anon"}`;
@@ -47,6 +48,7 @@ export function AppShell({ children }) {
 
       <div className={cn("transition-[padding] duration-150", ciut ? "lg:pl-16" : "lg:pl-60")}>
         <TopBar user={user} onOpenMenu={() => setMenuOpen(true)} />
+        <AlarmKritis aktif={canAksesWorklist(user)} />
         <main className="mx-auto w-full max-w-[1440px] px-3 py-4 md:px-6 md:py-5">{children}</main>
       </div>
 
