@@ -106,8 +106,21 @@ function VerifikasiPage() {
               <Baris label="Nama pasien" value={data.nama_samaran} />
               <Baris label="Tanggal validasi" value={formatTanggalWaktu(data.waktu_validasi)} />
               <Baris label="Validator" value={data.validator_nama} />
+              <Baris
+                label="Jenis lembar"
+                value={data.lembar === "sementara" ? "Hasil sementara" : "Hasil akhir"}
+              />
               <Baris label="Cetak ke-" value={data.versi_cetak} />
               <Baris label="Waktu cetak" value={formatTanggalWaktu(data.waktu_cetak)} />
+              {data.lembar === "sementara" ? (
+                <p className="mt-2 rounded border border-yellow-300 bg-yellow-50 px-3 py-2 text-[12px] text-yellow-900">
+                  {data.waktu_akhir
+                    ? `Lembar ini HASIL SEMENTARA. Hasil akhir sudah terbit pada ${formatTanggalWaktu(
+                        data.waktu_akhir
+                      )} — gunakan lembar hasil akhir.`
+                    : "Lembar ini HASIL SEMENTARA: sebagian pemeriksaan masih dalam proses. Hasil akhir akan diterbitkan setelah seluruh pemeriksaan divalidasi."}
+                </p>
+              ) : null}
             </div>
           )}
 

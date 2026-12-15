@@ -271,6 +271,7 @@ function WorklistPage() {
           <p className="tnum flex items-center gap-1 font-semibold">
             {r.no_lab}
             {r.prioritas === "cito" ? <StatusBadge tone="red">CITO</StatusBadge> : null}
+            {r.hasil_sebagian ? <StatusBadge tone="yellow">Sebagian selesai</StatusBadge> : null}
           </p>
           <p className="tnum text-[11px] text-muted-foreground">
             Minta {waktuSingkat(r.tgl_permintaan)}

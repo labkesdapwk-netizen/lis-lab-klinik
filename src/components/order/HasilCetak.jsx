@@ -115,11 +115,27 @@ export function HasilCetak({ data, job, bahasa = "id" }) {
       </header>
       <div className="hc-garis" />
 
-      <h1 className="hc-judul">{T("judul")}</h1>
+      <h1 className="hc-judul">{T(data.sementara ? "judul_sementara" : "judul")}</h1>
       {bahasa === "en" ? (
         <p style={{ margin: "-4px 0 6px", textAlign: "center", fontSize: 10, fontStyle: "italic" }}>
           {T("versi_en")}
         </p>
+      ) : null}
+
+      {data.sementara ? (
+        <div className="hc-kotak hc-sementara">
+          <p>
+            <b>{T("banner_sementara")}</b>
+          </p>
+        </div>
+      ) : data.sementaraTerakhir ? (
+        <div className="hc-kotak">
+          <p>
+            {T("menggantikan")} {formatTanggalWaktu(data.sementaraTerakhir.waktu_cetak)} (
+            {T("cetak_ke")}
+            {data.sementaraTerakhir.versi_cetak}).
+          </p>
+        </div>
       ) : null}
 
       <div className="hc-nolab">
@@ -215,9 +231,13 @@ export function HasilCetak({ data, job, bahasa = "id" }) {
                       ) : null}
                     </td>
                     <td className="hc-angka">
-                      <span className={h?.is_kritis ? "hc-kritis" : undefined}>
-                        {nilaiBahasa(h?.nilai, bahasa) || "—"}
-                      </span>
+                      {it.dalam_proses ? (
+                        <i className="hc-proses">{T("dalam_proses")}</i>
+                      ) : (
+                        <span className={h?.is_kritis ? "hc-kritis" : undefined}>
+                          {nilaiBahasa(h?.nilai, bahasa) || "—"}
+                        </span>
+                      )}
                     </td>
                     <td>{h?.satuan || "—"}</td>
                     <td>

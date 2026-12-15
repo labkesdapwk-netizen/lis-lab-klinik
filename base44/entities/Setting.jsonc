@@ -38,6 +38,11 @@
       "type": "string",
       "title": "Logo (file_uri)"
     },
+    "verifikator_beda": {
+      "type": "boolean",
+      "default": false,
+      "title": "Verifikasi hasil harus oleh ATLM selain pemeriksa"
+    },
     "blokir_hasil_tanpa_qc": {
       "type": "boolean",
       "default": false,

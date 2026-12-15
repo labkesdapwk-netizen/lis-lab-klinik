@@ -117,7 +117,10 @@ export function CetakHasilDialog({ open, onOpenChange, orderId, onPrinted }) {
     try {
       await tungguGambar(pdfRef.current);
       const akhiran = bahasa === "en" ? "-EN" : bahasa === "dua" ? "-ID-EN" : "";
-      await unduhPdfA4(pdfRef.current, `hasil-${data?.order?.no_lab || "lab"}${akhiran}.pdf`);
+      await unduhPdfA4(
+        pdfRef.current,
+        `hasil${data?.sementara ? "-sementara" : ""}-${data?.order?.no_lab || "lab"}${akhiran}.pdf`
+      );
       toast.success("PDF hasil diunduh");
     } catch {
       toast.error("Gagal membuat PDF");
@@ -137,7 +140,9 @@ export function CetakHasilDialog({ open, onOpenChange, orderId, onPrinted }) {
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-h-[92vh] max-w-[860px] overflow-hidden">
           <DialogHeader>
-            <DialogTitle>Cetak hasil laboratorium</DialogTitle>
+            <DialogTitle>
+              {data?.sementara ? "Cetak hasil sementara" : "Cetak hasil laboratorium"}
+            </DialogTitle>
             <DialogDescription>
               Lembar A4 dengan kop laboratorium dan QR verifikasi keaslian. Setiap cetakan tercatat,
               termasuk cetak ulang.

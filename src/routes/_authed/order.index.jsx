@@ -69,9 +69,7 @@ function OrderPage() {
         daftarAktif("CriticalReport", { order_id: { $in: ids } }, { limit: 500 }),
       ]).catch(() => [[], []]);
       const dilapor = new Set(laporan.map((l) => l.result_id));
-      setKritisBelum(
-        new Set(kritis.filter((k) => !dilapor.has(k.id)).map((k) => k.order_id))
-      );
+      setKritisBelum(new Set(kritis.filter((k) => !dilapor.has(k.id)).map((k) => k.order_id)));
     } finally {
       setLoading(false);
     }
@@ -103,16 +101,15 @@ function OrderPage() {
       .filter((o) => {
         if (!kata) return true;
         return [o.no_lab, o.nama_pasien, o.no_rm].some((v) =>
-          String(v || "").toLowerCase().includes(kata)
+          String(v || "")
+            .toLowerCase()
+            .includes(kata)
         );
       })
       .sort(urutkanOrder);
   }, [rows, status, prioritas, bagian, sumber, q]);
 
-  const jumlahCito = useMemo(
-    () => tampil.filter((o) => o.prioritas === "cito").length,
-    [tampil]
-  );
+  const jumlahCito = useMemo(() => tampil.filter((o) => o.prioritas === "cito").length, [tampil]);
 
   const perluUlang = useMemo(
     () => tampil.filter((o) => o.status === "perlu_sampel_ulang").length,
@@ -157,9 +154,7 @@ function OrderPage() {
     {
       key: "bagian",
       header: "Bagian",
-      render: (r) => (
-        <span className="block max-w-[180px] truncate">{r.bagian || "—"}</span>
-      ),
+      render: (r) => <span className="block max-w-[180px] truncate">{r.bagian || "—"}</span>,
     },
     {
       key: "jumlah_tes",
@@ -187,6 +182,7 @@ function OrderPage() {
         return (
           <div className="flex flex-wrap gap-1">
             <StatusBadge tone={m.tone}>{m.label}</StatusBadge>
+            {r.hasil_sebagian ? <StatusBadge tone="yellow">Sebagian selesai</StatusBadge> : null}
             {r.status_bayar ? (
               <StatusBadge tone={metaBayar(r.status_bayar).tone}>
                 {metaBayar(r.status_bayar).label}
@@ -215,9 +211,7 @@ function OrderPage() {
       render: (r) => (
         <div className="min-w-0">
           <p className="truncate">{r.pengirim_nama || "—"}</p>
-          <p className="tnum truncate text-[11px] text-muted-foreground">
-            {r.pengirim_telp || ""}
-          </p>
+          <p className="tnum truncate text-[11px] text-muted-foreground">{r.pengirim_telp || ""}</p>
         </div>
       ),
     },
@@ -337,9 +331,7 @@ function OrderPage() {
         rows={tampil}
         loading={loading}
         rowDanger={(r) =>
-          r.prioritas === "cito" ||
-          r.status === "perlu_sampel_ulang" ||
-          kritisBelum.has(r.id)
+          r.prioritas === "cito" || r.status === "perlu_sampel_ulang" || kritisBelum.has(r.id)
         }
         onRowClick={(r) => navigate({ to: "/order/$orderId", params: { orderId: r.id } })}
         exportName="daftar-order"

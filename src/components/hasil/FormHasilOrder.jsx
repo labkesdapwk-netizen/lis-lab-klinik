@@ -1,12 +1,26 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { CheckCheck, Loader2, Save } from "lucide-react";
+import { AlertTriangle, CheckCheck, Loader2, Save } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { BarisInput } from "@/components/hasil/BarisInput";
 import { canInputHasil } from "@/lib/roles";
-import { diLuarLinearitas, metaHasilStatus } from "@/lib/hasil";
+import {
+  deltaPersen,
+  deltaSignifikan,
+  diLuarLinearitas,
+  hitungFlag,
+  metaHasilStatus,
+} from "@/lib/hasil";
 import { formatTanggalWaktu } from "@/lib/format";
 import { usiaTeks } from "@/lib/waktu";
 import { daftarAktif } from "@/lib/lab-api";
@@ -14,6 +28,7 @@ import {
   muatHasilKerjaFn,
   pilihanReagenFn,
   simpanHasilFn,
+  statusQcFn,
   verifikasiHasilFn,
 } from "@/lib/server-fns";
 
@@ -21,6 +36,7 @@ export function FormHasilOrder({ orderId, onChanged }) {
   const muat = useServerFn(muatHasilKerjaFn);
   const simpan = useServerFn(simpanHasilFn);
   const verifikasi = useServerFn(verifikasiHasilFn);
+  const cekQc = useServerFn(statusQcFn);
 
   const [data, setData] = useState(null);
   const [form, setForm] = useState({});
@@ -28,6 +44,8 @@ export function FormHasilOrder({ orderId, onChanged }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [memverifikasi, setMemverifikasi] = useState(false);
+  // Peringatan cek otomatis sebelum verifikasi: null = dialog tertutup.
+  const [peringatan, setPeringatan] = useState(null);
   const [alatList, setAlatList] = useState([]);
   const [reagenList, setReagenList] = useState([]);
   const ambilReagen = useServerFn(pilihanReagenFn);
@@ -107,14 +125,12 @@ export function FormHasilOrder({ orderId, onChanged }) {
     };
   }, [data]);
 
-  const bisaVerifikasi =
-    bolehInput && ringkas.total > 0 && ringkas.belum === 0 && ringkas.diperiksa > 0;
-
   function ubah(id, patch) {
     setForm((prev) => ({ ...prev, [id]: { ...(prev[id] || {}), ...patch } }));
   }
 
-  async function simpanSemua() {
+  /** Baris yang nilainya diisi & boleh diubah → payload simpan, plus galat linearitas. */
+  function kumpulkan() {
     const kirim = [];
     const galat = {};
     for (const it of data?.items || []) {
@@ -137,6 +153,15 @@ export function FormHasilOrder({ orderId, onChanged }) {
       });
     }
 
+    return { kirim, galat };
+  }
+
+  // Hasil yang akan ikut diverifikasi: yang sudah tersimpan (diperiksa) + yang baru diisi.
+  const { kirim: kirimSekarang } = data ? kumpulkan() : { kirim: [] };
+  const bisaVerifikasi = bolehInput && (ringkas.diperiksa > 0 || kirimSekarang.length > 0);
+
+  async function simpanSemua() {
+    const { kirim, galat } = kumpulkan();
     setErrors(galat);
     if (Object.keys(galat).length) {
       toast.error("Periksa kembali nilai yang ditandai.");
@@ -160,17 +185,126 @@ export function FormHasilOrder({ orderId, onChanged }) {
     }
   }
 
-  async function lakukanVerifikasi() {
+  /**
+   * Cek otomatis sebelum verifikasi: nilai kritis, delta check (>50% dari hasil sebelumnya),
+   * di luar linearitas (dengan catatan), dan QC hari ini untuk tes numerik.
+   */
+  async function cekOtomatis(kirim) {
+    const baru = new Map(kirim.map((k) => [k.order_item_id, k]));
+    const target = (data?.items || []).filter(
+      (it) => baru.has(it.id) || it.hasil?.status === "diperiksa"
+    );
+    const daftar = [];
+    for (const it of target) {
+      const k = baru.get(it.id);
+      const angka = k ? k.nilai_angka : it.hasil?.nilai_angka;
+      const teks = k ? k.nilai_teks : it.hasil?.nilai_teks;
+      const kualitatif = it.test?.tipe_hasil === "kualitatif";
+      const nama = it.test_nama || it.test?.nama || it.test_kode;
+      const { isKritis } = hitungFlag({
+        test: it.test,
+        angka,
+        teks,
+        rujukan: it.rujukan,
+        kritis: it.kritis,
+      });
+      if (isKritis) {
+        daftar.push({
+          jenis: "Nilai kritis",
+          teks: `${nama}: ${kualitatif ? teks : angka} — laporkan ke klinisi setelah validasi.`,
+          merah: true,
+        });
+      }
+      if (!kualitatif && it.sebelumnya) {
+        const persen = deltaPersen(it.sebelumnya.nilai_angka, angka);
+        if (deltaSignifikan(persen)) {
+          daftar.push({
+            jenis: "Delta check",
+            teks: `${nama}: ${angka} vs sebelumnya ${it.sebelumnya.nilai_angka} (${
+              persen > 0 ? "+" : ""
+            }${Math.round(persen)}%) — pastikan identitas & spesimen benar.`,
+          });
+        }
+      }
+      if (!kualitatif && diLuarLinearitas(it.test, angka)) {
+        daftar.push({
+          jenis: "Linearitas",
+          teks: `${nama}: ${angka} di luar batas linearitas alat — pastikan pengenceran tercatat.`,
+        });
+      }
+    }
+
+    const numerik = target.filter((it) => it.test?.tipe_hasil !== "kualitatif");
+    if (numerik.length) {
+      try {
+        const qc = await cekQc({ data: { kodes: numerik.map((it) => it.test_kode) } });
+        const sudah = new Set();
+        for (const it of numerik) {
+          const st = qc?.[it.test_kode];
+          if (!st || st === "diterima" || sudah.has(it.test_kode)) continue;
+          sudah.add(it.test_kode);
+          daftar.push({
+            jenis: "QC",
+            teks: `${it.test_nama || it.test_kode}: ${
+              st === "ditolak" ? "QC hari ini ditolak" : "belum ada QC diterima hari ini"
+            }.`,
+            merah: st === "ditolak",
+          });
+        }
+      } catch {
+        daftar.push({ jenis: "QC", teks: "Status QC hari ini tidak dapat diperiksa." });
+      }
+    }
+    return daftar;
+  }
+
+  /** Tombol "Simpan & verifikasi": validasi isian → cek otomatis → (konfirmasi) → jalankan. */
+  async function mulaiVerifikasi() {
+    const { kirim, galat } = kumpulkan();
+    setErrors(galat);
+    if (Object.keys(galat).length) {
+      toast.error("Periksa kembali nilai yang ditandai.");
+      return;
+    }
     setMemverifikasi(true);
     try {
-      const res = await verifikasi({ data: { order_id: orderId } });
-      toast.success(`${res.jumlah} hasil diverifikasi`);
-      await isi();
-      onChanged?.();
-    } catch (err) {
-      toast.error(err?.message || "Gagal memverifikasi hasil");
+      const daftar = await cekOtomatis(kirim);
+      if (daftar.length) {
+        setPeringatan({ daftar, kirim });
+        return;
+      }
+      await jalankanVerifikasi(kirim);
     } finally {
       setMemverifikasi(false);
+    }
+  }
+
+  async function jalankanVerifikasi(kirim) {
+    setMemverifikasi(true);
+    let tersimpan = false;
+    try {
+      if (kirim.length) {
+        await simpan({ data: { order_id: orderId, hasil: kirim } });
+        tersimpan = true;
+      }
+      const res = await verifikasi({ data: { order_id: orderId } });
+      const sisa =
+        ringkas.belum -
+        kirim.filter((k) => !data.items.find((i) => i.id === k.order_item_id)?.hasil).length;
+      toast.success(
+        `${res.jumlah} hasil diverifikasi${sisa > 0 ? ` · ${sisa} pemeriksaan masih dalam proses` : ""}`
+      );
+    } catch (err) {
+      toast.error(
+        tersimpan
+          ? `Hasil tersimpan, tetapi verifikasi gagal: ${err?.message || ""}`
+          : err?.message || "Gagal memverifikasi hasil"
+      );
+    } finally {
+      setMemverifikasi(false);
+      setPeringatan(null);
+      await isi();
+      onChanged?.();
     }
   }
 
@@ -281,12 +415,12 @@ export function FormHasilOrder({ orderId, onChanged }) {
             variant="outline"
             size="sm"
             className="h-8 gap-1.5 text-[12px]"
-            disabled={!bisaVerifikasi || memverifikasi}
-            onClick={lakukanVerifikasi}
+            disabled={!bisaVerifikasi || memverifikasi || saving}
+            onClick={mulaiVerifikasi}
             title={
               bisaVerifikasi
-                ? "Verifikasi seluruh hasil order ini"
-                : "Semua pemeriksaan harus memiliki hasil sebelum verifikasi"
+                ? "Simpan lalu verifikasi hasil yang sudah diisi (cek QC, delta, nilai kritis, linearitas)"
+                : "Belum ada hasil yang diisi"
             }
           >
             {memverifikasi ? (
@@ -294,15 +428,62 @@ export function FormHasilOrder({ orderId, onChanged }) {
             ) : (
               <CheckCheck className="h-3.5 w-3.5" />
             )}
-            Verifikasi semua
+            Simpan &amp; verifikasi
           </Button>
         ) : null}
 
         <p className="text-[11px] text-muted-foreground">
-          Hasil tersimpan berstatus diperiksa; verifikasi mencatat verifikator, validasi dilakukan
-          validator dengan SIP berlaku.
+          Hasil tersimpan berstatus diperiksa. Verifikasi boleh per bagian (mis. kimia dulu,
+          mikrobiologi menyusul); validasi oleh validator dengan SIP berlaku.
         </p>
       </div>
+
+      <Dialog open={!!peringatan} onOpenChange={(v) => !v && setPeringatan(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-[15px]">
+              <AlertTriangle className="h-4 w-4 text-amber-600" />
+              Cek otomatis sebelum verifikasi
+            </DialogTitle>
+            <DialogDescription className="text-[12px]">
+              Tinjau temuan berikut. Verifikasi berarti Anda menyatakan hasil sudah diperiksa ulang.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="max-h-[50vh] space-y-1.5 overflow-y-auto text-[12px]">
+            {(peringatan?.daftar || []).map((p, i) => (
+              <li
+                key={i}
+                className={
+                  p.merah
+                    ? "rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-red-800"
+                    : "rounded border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-amber-900"
+                }
+              >
+                <span className="font-semibold">{p.jenis}</span> · {p.teks}
+              </li>
+            ))}
+          </ul>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-[12px]"
+              onClick={() => setPeringatan(null)}
+            >
+              Periksa lagi
+            </Button>
+            <Button
+              size="sm"
+              className="h-8 gap-1.5 text-[12px]"
+              disabled={memverifikasi}
+              onClick={() => jalankanVerifikasi(peringatan?.kirim || [])}
+            >
+              {memverifikasi ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+              Tetap verifikasi
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

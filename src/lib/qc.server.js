@@ -204,8 +204,8 @@ export async function simpanQcHarian(base44, { tanggal, runs }) {
     b.status = b.aturan.some((a) => ATURAN_DITOLAK.has(a))
       ? "ditolak"
       : b.aturan.length
-      ? "peringatan"
-      : "diterima";
+        ? "peringatan"
+        : "diterima";
 
     const { id } = await auditedWrite(base44, {
       tabel: "QcRun",
@@ -440,4 +440,25 @@ export async function cekBlokirQc(svc, { tests, kodes }) {
   if (blokir.length) {
     throw new Error(`Hasil tidak dapat disimpan - ${blokir.join("; ")}.`);
   }
+}
+/**
+ * Status QC hari ini per kode tes numerik — untuk cek otomatis sebelum verifikasi (informasi,
+ * tidak memblokir). Hasil: { [kode]: "diterima" | "ditolak" | "belum" }.
+ */
+export async function statusQcHariIni(svc, kodes) {
+  const uniq = [...new Set((kodes || []).filter(Boolean))];
+  if (!uniq.length) return {};
+  const runs = daftar(
+    await svc.entities.QcRun.filter(
+      { test_kode: { $in: uniq }, tanggal: hariIniJakarta(), is_deleted: { $ne: true } },
+      { sort: "-waktu", limit: 500 }
+    )
+  );
+  return Object.fromEntries(
+    uniq.map((k) => {
+      const punya = runs.filter((r) => r.test_kode === k);
+      if (punya.some((r) => r.status === "diterima")) return [k, "diterima"];
+      return [k, punya.some((r) => r.status === "ditolak") ? "ditolak" : "belum"];
+    })
+  );
 }
