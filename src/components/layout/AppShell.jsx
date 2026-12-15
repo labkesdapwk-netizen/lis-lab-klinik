@@ -1,26 +1,54 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { SidebarNav } from "@/components/layout/SidebarNav";
 import { TopBar } from "@/components/layout/TopBar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
+
+const kunciCiut = (email) => `lis.sidebar.ciut.${email || "anon"}`;
 
 export function AppShell({ children }) {
   const { user } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  // Sidebar diciutkan jadi ikon saja; pilihan diingat per pengguna di peramban ini.
+  const [ciut, setCiut] = useState(false);
+
+  useEffect(() => {
+    try {
+      setCiut(localStorage.getItem(kunciCiut(user?.email)) === "1");
+    } catch {
+      /* localStorage tidak tersedia */
+    }
+  }, [user?.email]);
+
+  function gantiCiut() {
+    const baru = !ciut;
+    setCiut(baru);
+    try {
+      localStorage.setItem(kunciCiut(user?.email), baru ? "1" : "0");
+    } catch {
+      /* abaikan */
+    }
+  }
 
   return (
     <div className="min-h-screen bg-background">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-[#1E293B] lg:flex">
-        <SidebarNav user={user} />
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-slate-200 bg-white transition-[width] duration-150 lg:flex",
+          ciut ? "w-16" : "w-60"
+        )}
+      >
+        <SidebarNav user={user} ciut={ciut} onCiut={gantiCiut} />
       </aside>
 
-      <div className="lg:pl-60">
+      <div className={cn("transition-[padding] duration-150", ciut ? "lg:pl-16" : "lg:pl-60")}>
         <TopBar user={user} onOpenMenu={() => setMenuOpen(true)} />
         <main className="mx-auto w-full max-w-[1440px] px-3 py-4 md:px-6 md:py-5">{children}</main>
       </div>
 
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-        <SheetContent side="left" className="w-64 border-0 bg-[#1E293B] p-0">
+        <SheetContent side="left" className="w-64 border-0 bg-white p-0">
           <SheetTitle className="sr-only">Navigasi</SheetTitle>
           <SidebarNav user={user} onNavigate={() => setMenuOpen(false)} />
         </SheetContent>

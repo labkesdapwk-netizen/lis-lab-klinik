@@ -2,8 +2,8 @@
   --dt-line: #e2e8f0;
   --dt-ink: #0f172a;
   --dt-dim: #64748b;
-  --dt-teal: #0d9488;
-  --dt-teal-deep: #0f766e;
+  --dt-teal: #0284c7;
+  --dt-teal-deep: #0369a1;
   position: relative;
   border: 1px solid var(--dt-line);
   border-radius: 4px;
@@ -113,7 +113,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: linear-gradient(180deg, #0d9488 0%, #0f766e 100%);
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
   transform: translate(-50%, -50%);
   opacity: 0;
   z-index: 0;
@@ -214,7 +214,7 @@
   border-radius: 4px;
   background: #f0fdfa;
 }
-.dt-bulk-n { font-size: 12.5px; font-weight: 600; color: #0f766e; }
+.dt-bulk-n { font-size: 12.5px; font-weight: 600; color: #0369a1; }
 .dt-bulk-clear {
   margin-left: auto;
   border: 0;

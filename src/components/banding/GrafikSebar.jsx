@@ -65,7 +65,7 @@ export function GrafikSebar({ pasangan = [], tinggi = 280 }) {
             stroke="#94a3b8"
             strokeDasharray="4 3"
           />
-          <Scatter data={data} fill="#0f766e" />
+          <Scatter data={data} fill="#0369a1" />
         </ScatterChart>
       </ResponsiveContainer>
     </div>
