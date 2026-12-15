@@ -5,6 +5,7 @@ import { QrVerifikasi } from "@/components/common/QrVerifikasi";
 import { formatTanggal, formatTanggalWaktu } from "@/lib/format";
 import { MEDIA_LAPOR } from "@/lib/hasil";
 import { namaBersapaan } from "@/lib/pasien";
+import { CATATAN_APS } from "@/lib/konsul";
 
 function Baris({ label, value, span }) {
   return (
@@ -66,7 +67,12 @@ export function HasilCetak({ data, job }) {
     <div className="hc-sheet">
       <header className="hc-kop">
         {data.logoUrl ? (
-          <img className="hc-logo" src={data.logoUrl} alt="Logo laboratorium" crossOrigin="anonymous" />
+          <img
+            className="hc-logo"
+            src={data.logoUrl}
+            alt="Logo laboratorium"
+            crossOrigin="anonymous"
+          />
         ) : null}
         <div className="hc-kop-teks">
           <p className="hc-kop-1">{setting?.kop_1 || "PEMERINTAH KABUPATEN PURWAKARTA"}</p>
@@ -121,7 +127,10 @@ export function HasilCetak({ data, job }) {
             <Baris label="Alamat" value={alamatTinggal(patient)} span={4} />
           </tr>
           <tr>
-            <Baris label="Dokter pengirim" value={order.pengirim_nama} />
+            <Baris
+              label={order.sumber_permintaan === "aps" ? "Permintaan" : "Dokter pengirim"}
+              value={order.pengirim_nama}
+            />
             <Baris label="Asal instansi" value={order.asal_ruang} />
           </tr>
         </tbody>
@@ -163,7 +172,9 @@ export function HasilCetak({ data, job }) {
                       ) : null}
                     </td>
                     <td className="hc-angka">
-                      <span className={h?.is_kritis ? "hc-kritis" : undefined}>{h?.nilai || "—"}</span>
+                      <span className={h?.is_kritis ? "hc-kritis" : undefined}>
+                        {h?.nilai || "—"}
+                      </span>
                     </td>
                     <td>{h?.satuan || "—"}</td>
                     <td>
@@ -204,6 +215,14 @@ export function HasilCetak({ data, job }) {
         </div>
       </div>
 
+      {order.sumber_permintaan === "aps" ? (
+        <div className="hc-kotak">
+          <p>
+            <b>Catatan:</b> {CATATAN_APS}
+          </p>
+        </div>
+      ) : null}
+
       {laporan.length || items.some((i) => i.hasil?.catatan) ? (
         <div className="hc-kotak">
           {items
@@ -215,8 +234,7 @@ export function HasilCetak({ data, job }) {
             ))}
           {laporan.map((l) => (
             <p key={l.id}>
-              *) {l.test_nama} ({l.nilai}) = nilai kritis, sudah dilaporkan kepada{" "}
-              {l.penerima_nama}
+              *) {l.test_nama} ({l.nilai}) = nilai kritis, sudah dilaporkan kepada {l.penerima_nama}
               {l.penerima_jabatan ? ` (${l.penerima_jabatan})` : ""} pada{" "}
               {formatTanggalWaktu(l.waktu_lapor)} via {labelMedia(l.media)}
             </p>

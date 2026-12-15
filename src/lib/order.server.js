@@ -7,6 +7,7 @@ import { statusSetelahTerdaftar } from "@/lib/order-status";
 import { catatKontakFaskes } from "@/lib/faskes.server";
 import { pastikanPasien } from "@/lib/pasien.server";
 import { kirimPendaftaranKunjungan } from "@/lib/pcare-bridging.server";
+import { PENGIRIM_APS } from "@/lib/konsul";
 
 const WAJIB_PENGANTAR = [
   ["asal_perujuk", "asal perujuk"],
@@ -42,6 +43,7 @@ export async function buatOrderLengkap(
   }
 
   const konsul = order.sumber_permintaan === "konsul_dokter_jaga";
+  const aps = order.sumber_permintaan === "aps";
   const bpjs = order.penjamin === "bpjs";
 
   if (bpjs && (!String(order.no_kartu_bpjs || "").trim() || !order.jenis_layanan_bpjs)) {
@@ -64,7 +66,34 @@ export async function buatOrderLengkap(
     order.no_rujukan = "";
   }
 
-  if (!konsul) {
+  if (aps) {
+    // APS: tanpa dokter pengirim; alasan pasien & pernyataan meminta sendiri wajib dicatat.
+    if (!String(order.diagnosis_klinis || "").trim()) {
+      throw new Error("Isi alasan/keperluan pemeriksaan dari pasien (APS).");
+    }
+    if (order.aps_pernyataan !== true) {
+      throw new Error("Pasien belum menyatakan meminta pemeriksaan atas permintaan sendiri.");
+    }
+    if (!items.length) throw new Error("Pilih minimal satu pemeriksaan yang diminta pasien.");
+    order = {
+      ...order,
+      pengirim_nama: PENGIRIM_APS,
+      dokter_pengirim: "",
+      asal_perujuk: "",
+      nama_faskes_perujuk: "",
+      nomor_surat: "",
+      tanggal_surat: "",
+      surat_pengantar: "",
+      surat_pengantar_nama: "",
+      pengantar_klarifikasi: false,
+      aps_pernyataan_waktu: now.toISOString(),
+      aps_pernyataan_oleh: String(me.full_name || "").trim() || me.email,
+    };
+  } else {
+    order.aps_pernyataan = false;
+  }
+
+  if (!konsul && !aps) {
     const kurang = WAJIB_PENGANTAR.filter(([k]) => !String(order[k] || "").trim()).map(
       ([, label]) => label
     );
@@ -77,9 +106,7 @@ export async function buatOrderLengkap(
   }
 
   const no_lab = await nomorLab(svc, now);
-  const bagian = konsul
-    ? ""
-    : [...new Set(items.map((i) => i.bagian).filter(Boolean))].join(", ");
+  const bagian = konsul ? "" : [...new Set(items.map((i) => i.bagian).filter(Boolean))].join(", ");
 
   // Identitas peminta: jalur pengantar memakai nama dokter pengirim.
   const pengirim_nama =
@@ -98,9 +125,7 @@ export async function buatOrderLengkap(
       tgl_order: tanggalJakarta(now),
       tgl_permintaan: now.toISOString(),
       usia_teks: usiaTeks(order.tgl_lahir, now),
-      status: konsul
-        ? "menunggu_konsul"
-        : statusSetelahTerdaftar({ ...order, pengirim_nama }),
+      status: konsul ? "menunggu_konsul" : statusSetelahTerdaftar({ ...order, pengirim_nama }),
       bagian,
       jumlah_tes: konsul ? 0 : items.length,
       // Status bridging PCare awal: order BPJS menunggu dikirim, order umum tidak perlu.

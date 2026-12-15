@@ -17,7 +17,7 @@ import { PatientSheet } from "@/components/pasien/PatientSheet";
 import { daftarAktif } from "@/lib/lab-api";
 import { daftarDokter, dokterBawaan } from "@/lib/dokter";
 import { namaDokterValid } from "@/lib/nama-dokter";
-import { labelAsalPerujuk } from "@/lib/konsul";
+import { CATATAN_APS, PENGIRIM_APS, labelAsalPerujuk } from "@/lib/konsul";
 import { LOKASI_DEFAULT, LOKASI_SAMPEL_KIRIMAN } from "@/lib/quicktext";
 import { WILAYAH_DEFAULT } from "@/lib/wilayah";
 import { tanggalJakarta } from "@/lib/waktu";
@@ -70,6 +70,7 @@ const KLINIS_KOSONG = {
   prioritas: "rutin",
   dokter_pj_staff_id: "",
   info_tambahan: "",
+  aps_pernyataan: false,
 };
 
 /** Data awal pasien baru — dibuat di database LIS saat order disimpan. */
@@ -363,9 +364,7 @@ function PendaftaranPage() {
     const label = form.asal_perujuk ? labelAsalPerujuk(form.asal_perujuk) : "";
     const faskes = String(form.nama_faskes_perujuk || "").trim();
     if (label && faskes) {
-      return faskes.toLowerCase().startsWith(label.toLowerCase())
-        ? faskes
-        : `${label} ${faskes}`;
+      return faskes.toLowerCase().startsWith(label.toLowerCase()) ? faskes : `${label} ${faskes}`;
     }
     return label || faskes;
   }, [form.sumber_permintaan, form.asal_perujuk, form.nama_faskes_perujuk]);
@@ -522,6 +521,7 @@ function PendaftaranPage() {
   }, [paketDipilih, selected, dariPaket]);
 
   const konsul = form.sumber_permintaan === "konsul_dokter_jaga";
+  const aps = form.sumber_permintaan === "aps";
 
   /** FKTP mitra: pisah tagihan tes yang ditanggung FKTP dan yang dibayar pasien. */
   const cakupanFktp = useMemo(() => {
@@ -543,7 +543,16 @@ function PendaftaranPage() {
       ...pisahCakupan(baris, dicover),
       namaDicover: [...dicover].map((k) => nama.get(k) || k).join(", "),
     };
-  }, [form.penjamin, form.fktp_mitra_id, fktpList, paketDipilih, selected, dariPaket, tests, paketMaster]);
+  }, [
+    form.penjamin,
+    form.fktp_mitra_id,
+    fktpList,
+    paketDipilih,
+    selected,
+    dariPaket,
+    tests,
+    paketMaster,
+  ]);
 
   /** Peringatan frekuensi klaim non kapitasi (hanya informasi). */
   const peringatanBpjs = useMemo(
@@ -589,6 +598,11 @@ function PendaftaranPage() {
       if (!form.jenis_layanan_bpjs) arr.push("jenis layanan BPJS");
     }
     if (form.penjamin === "fktp_mitra" && !form.fktp_mitra_id) arr.push("FKTP mitra");
+    if (form.sumber_permintaan === "aps") {
+      if (!String(form.diagnosis_klinis || "").trim()) arr.push("alasan/keperluan pemeriksaan");
+      if (!form.aps_pernyataan) arr.push("pernyataan APS pasien");
+      if (!tes.length) arr.push("pemeriksaan");
+    }
     if (form.sumber_permintaan === "pengantar_luar") {
       WAJIB_PENGANTAR.forEach(([k, label]) => {
         if (!String(form[k] || "").trim()) arr.push(label);
@@ -638,15 +652,12 @@ function PendaftaranPage() {
             sumber_permintaan: form.sumber_permintaan,
             penjamin: form.penjamin,
             no_kartu_bpjs: form.penjamin === "bpjs" ? form.no_kartu_bpjs : "",
-            jenis_layanan_bpjs:
-              form.penjamin === "bpjs" ? form.jenis_layanan_bpjs : "",
+            jenis_layanan_bpjs: form.penjamin === "bpjs" ? form.jenis_layanan_bpjs : "",
             fktp_mitra_id: form.penjamin === "fktp_mitra" ? form.fktp_mitra_id : "",
             no_rujukan: form.penjamin === "fktp_mitra" ? form.no_rujukan : "",
-            pcare_cek_status:
-              form.penjamin === "bpjs" ? pcare.status : "belum_dicek",
+            pcare_cek_status: form.penjamin === "bpjs" ? pcare.status : "belum_dicek",
             pcare_cek_waktu: form.penjamin === "bpjs" ? pcare.waktu : "",
-            pcare_faskes_terdaftar:
-              form.penjamin === "bpjs" ? pcare.faskes : "",
+            pcare_faskes_terdaftar: form.penjamin === "bpjs" ? pcare.faskes : "",
             asal_perujuk: form.asal_perujuk,
             nama_faskes_perujuk: form.nama_faskes_perujuk,
             dokter_pengirim: form.dokter_pengirim,
@@ -657,7 +668,8 @@ function PendaftaranPage() {
             diagnosis_icd10_display: form.diagnosis_icd10_display.trim(),
             obat_dikonsumsi: form.obat_dikonsumsi,
             lama_konsumsi_obat: form.lama_konsumsi_obat,
-            pengirim_nama: form.dokter_pengirim,
+            pengirim_nama: aps ? PENGIRIM_APS : form.dokter_pengirim,
+            aps_pernyataan: aps ? !!form.aps_pernyataan : false,
             pengirim_telp: form.pengirim_telp,
             dokter_pj_staff_id: form.dokter_pj_staff_id || "",
             asal_ruang: form.asal_ruang,
@@ -735,11 +747,7 @@ function PendaftaranPage() {
 
       <div className="grid grid-cols-1 gap-3 pb-16 xl:grid-cols-[minmax(0,1fr)_320px] xl:pb-0">
         <div className="space-y-3">
-          <Panel
-            step="1"
-            title="Pasien"
-            description="Cari pasien lama atau daftar baru"
-          >
+          <Panel step="1" title="Pasien" description="Cari pasien lama atau daftar baru">
             <div className="space-y-2.5">
               <CariPasienKunci
                 penjamin={form.penjamin}
@@ -763,9 +771,7 @@ function PendaftaranPage() {
               {pasienBaru ? (
                 <FormPasienBaru
                   data={pasienBaru}
-                  set={(k, v) =>
-                    setPasienBaru((p) => ({ ...(p || KOSONG_PASIEN_BARU), [k]: v }))
-                  }
+                  set={(k, v) => setPasienBaru((p) => ({ ...(p || KOSONG_PASIEN_BARU), [k]: v }))}
                   setPatch={(patch) =>
                     setPasienBaru((p) => ({ ...(p || KOSONG_PASIEN_BARU), ...patch }))
                   }
@@ -774,11 +780,7 @@ function PendaftaranPage() {
             </div>
           </Panel>
 
-          <Panel
-            step="2"
-            title="Sumber permintaan"
-            description="Wajib — menentukan alur order"
-          >
+          <Panel step="2" title="Sumber permintaan" description="Wajib — menentukan alur order">
             <div id="sumber-permintaan">
               <SumberPermintaanField
                 value={form.sumber_permintaan}
@@ -793,17 +795,17 @@ function PendaftaranPage() {
             description="Umum, BPJS (Prolanis/skrining), atau FKTP mitra — menentukan siapa yang membayar"
           >
             <div id="isian-penjamin">
-            <PenjaminBpjsField
-              form={form}
-              set={set}
-              patient={patient}
-              pcare={pcare}
-              setPcare={setPcare}
-              onTerapkan={terapkanPcare}
-              bolehCek={canCekPcare(user)}
-              fktpList={fktpList}
-              cakupan={cakupanFktp}
-            />
+              <PenjaminBpjsField
+                form={form}
+                set={set}
+                patient={patient}
+                pcare={pcare}
+                setPcare={setPcare}
+                onTerapkan={terapkanPcare}
+                bolehCek={canCekPcare(user)}
+                fktpList={fktpList}
+                cakupan={cakupanFktp}
+              />
             </div>
           </Panel>
 
@@ -814,8 +816,8 @@ function PendaftaranPage() {
               description="Jawab pertanyaan sumber permintaan terlebih dahulu"
             >
               <p className="text-[12px] text-muted-foreground">
-                Isian berikutnya menyesuaikan apakah pasien membawa surat pengantar atau
-                dikonsulkan ke dokter jaga.
+                Isian berikutnya menyesuaikan apakah pasien membawa surat pengantar atau dikonsulkan
+                ke dokter jaga.
               </p>
             </Panel>
           ) : konsul ? (
@@ -832,13 +834,56 @@ function PendaftaranPage() {
             </Panel>
           ) : (
             <>
-              <Panel
-                step="4"
-                title="Data klinis & surat pengantar"
-                description="Salin sesuai surat pengantar — petugas tidak menentukan diagnosis"
-              >
-                <DataKlinisForm form={form} set={set} dokter={dokter} saranAsal={saranAsalRuang} />
-              </Panel>
+              {aps ? (
+                <Panel
+                  step="4"
+                  title="Atas permintaan sendiri (APS)"
+                  description="Tanpa surat pengantar dan tanpa dokter — pasien memilih pemeriksaan sendiri"
+                >
+                  <div className="space-y-2.5" id="isian-aps">
+                    <label className="block">
+                      <span className="text-[12px] font-semibold text-foreground">
+                        Alasan / keperluan pemeriksaan (kata pasien)
+                        <span className="ml-0.5 text-red-600">*</span>
+                      </span>
+                      <textarea
+                        value={form.diagnosis_klinis}
+                        onChange={(e) => set("diagnosis_klinis", e.target.value)}
+                        rows={2}
+                        maxLength={600}
+                        placeholder="mis. cek rutin kolesterol, syarat kerja, ingin tahu golongan darah"
+                        className="mt-1 w-full rounded-md border border-input bg-white px-2.5 py-1.5 text-[13px]"
+                      />
+                    </label>
+                    <label className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-[12px] text-amber-900">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5"
+                        checked={!!form.aps_pernyataan}
+                        onChange={(e) => set("aps_pernyataan", e.target.checked)}
+                      />
+                      <span>
+                        <b>Pasien menyatakan</b> meminta pemeriksaan ini atas kemauan sendiri tanpa
+                        permintaan dokter, dan memahami bahwa hasilnya perlu dikonsultasikan ke
+                        dokter. Lembar hasil akan memuat catatan: <i>{CATATAN_APS}</i>
+                      </span>
+                    </label>
+                  </div>
+                </Panel>
+              ) : (
+                <Panel
+                  step="4"
+                  title="Data klinis & surat pengantar"
+                  description="Salin sesuai surat pengantar — petugas tidak menentukan diagnosis"
+                >
+                  <DataKlinisForm
+                    form={form}
+                    set={set}
+                    dokter={dokter}
+                    saranAsal={saranAsalRuang}
+                  />
+                </Panel>
+              )}
 
               <Panel
                 step="5"
@@ -875,13 +920,13 @@ function PendaftaranPage() {
                         ))}
                       </ul>
                       <p className="mt-0.5 text-[11px]">
-                        Pastikan memang diminta ulang di surat pengantar.
+                        {aps
+                          ? "Pastikan pasien memang ingin mengulang pemeriksaan ini."
+                          : "Pastikan memang diminta ulang di surat pengantar."}
                       </p>
                     </div>
                   ) : null}
-                  {form.penjamin === "bpjs" ? (
-                    <PeringatanBpjs peringatan={peringatanBpjs} />
-                  ) : null}
+                  {form.penjamin === "bpjs" ? <PeringatanBpjs peringatan={peringatanBpjs} /> : null}
                 </div>
               </Panel>
             </>

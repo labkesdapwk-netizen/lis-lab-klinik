@@ -26,6 +26,8 @@ const TUJUAN = {
   "asal ruang": { label: "Asal ruang / instansi" },
   "lokasi pengambilan": { label: "Lokasi pengambilan sampel" },
   pemeriksaan: { id: "cari-pemeriksaan" },
+  "alasan/keperluan pemeriksaan": { id: "isian-aps" },
+  "pernyataan APS pasien": { id: "isian-aps" },
   "waktu pengambilan sampel": { label: "Waktu pengambilan sampel" },
   "nama pengambil di faskes perujuk": { label: "Nama pengambil di faskes perujuk" },
 };
