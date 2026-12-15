@@ -718,6 +718,8 @@ function PendaftaranPage() {
       navigate({
         to: "/order/$orderId",
         params: { orderId: res.id },
+        // Konsul dokter jaga belum punya pemeriksaan → label dicetak setelah dokter memilih tes.
+        search: konsul ? {} : { label: 1 },
       });
     } catch (err) {
       toast.error(err?.message || "Gagal menyimpan order");
