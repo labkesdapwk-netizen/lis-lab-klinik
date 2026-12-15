@@ -1,6 +1,7 @@
-// Alur konsul dokter jaga: validasi order tanpa surat pengantar, penambahan
+// Alur konsultasi dokter: validasi order tanpa surat pengantar, penambahan
 // pemeriksaan di luar pengantar, dan pembatalan konsul. Semua penulisan lewat auditedWrite.
 import { auditedWrite } from "@/lib/lab.server";
+import { canRegister } from "@/lib/roles";
 import { buatSpesimenOrder } from "@/lib/spesimen.server";
 import { statusSetelahTerdaftar } from "@/lib/order-status";
 
@@ -16,15 +17,14 @@ async function satu(svc, tabel, query) {
 async function pastikanDokter(base44) {
   const me = await base44.auth.me();
   if (!(me?.role === "admin" || me?.lab_role === "dokter")) {
-    throw Object.assign(
-      new Error("Hanya dokter jaga atau admin yang dapat melakukan konsul"),
-      { status: 403 }
-    );
+    throw Object.assign(new Error("Hanya dokter atau admin yang dapat melakukan konsultasi"), {
+      status: 403,
+    });
   }
   return me;
 }
 
-/** Nama dokter jaga diambil dari data Staff milik akun yang login. */
+/** Nama dokter diambil dari data Staff milik akun yang login. */
 async function namaDokter(svc, me) {
   const staff = await satu(svc, "Staff", { user_email: me.email, is_deleted: { $ne: true } });
   return staff?.nama || me.full_name || me.email;
@@ -40,7 +40,7 @@ export async function simpanKonsul(base44, data) {
 
   const order = await svc.entities.Order.get(data.order_id);
   if (order.status !== "menunggu_konsul") {
-    throw new Error("Order ini tidak sedang menunggu konsul dokter jaga.");
+    throw new Error("Order ini tidak sedang menunggu konsultasi dokter.");
   }
   if (!String(data.diagnosis_klinis || "").trim()) {
     throw new Error("Keterangan klinis/diagnosis wajib diisi sebelum dikirim ke pendaftaran.");
@@ -122,6 +122,8 @@ export async function simpanKonsul(base44, data) {
       }),
       bagian,
       jumlah_tes: semua.length,
+      // Pendaftaran mencetak label otomatis saat membuka order ini.
+      ...(perluSpesimen.length ? { label_perlu_cetak: true } : {}),
     },
   });
 
@@ -138,7 +140,7 @@ export async function batalkanKonsul(base44, { order_id, alasan }) {
   const svc = base44.asServiceRole;
   const order = await svc.entities.Order.get(order_id);
   if (order.status !== "menunggu_konsul") {
-    throw new Error("Hanya order yang menunggu konsul yang dapat dibatalkan.");
+    throw new Error("Hanya order yang menunggu konsultasi yang dapat dibatalkan.");
   }
   await auditedWrite(base44, {
     tabel: "Order",
@@ -179,5 +181,17 @@ export async function kembalikanKeKonsul(base44, { order_id }) {
     me,
     data: { status: "menunggu_konsul" },
   });
+  return { ok: true };
+}
+/** Label hasil konsultasi sudah dicetak pendaftaran — tanda dihapus (bukan data klinis). */
+export async function tandaiLabelDicetak(base44, { order_id }) {
+  const me = await base44.auth.me();
+  if (!canRegister(me)) {
+    throw Object.assign(new Error("Hanya pendaftaran atau admin"), { status: 403 });
+  }
+  const svc = base44.asServiceRole;
+  const order = await svc.entities.Order.get(order_id).catch(() => null);
+  if (!order?.label_perlu_cetak) return { ok: true };
+  await svc.entities.Order.update(order_id, { label_perlu_cetak: false });
   return { ok: true };
 }

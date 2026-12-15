@@ -10,9 +10,9 @@ export const SUMBER_PERMINTAAN = [
   },
   {
     value: "konsul_dokter_jaga",
-    label: "Konsul dokter jaga",
+    label: "Konsultasi dokter",
     tone: "purple",
-    penuh: "Tanpa surat pengantar — pemeriksaan ditentukan dokter jaga",
+    penuh: "Tanpa surat pengantar — pemeriksaan ditentukan dokter",
   },
   {
     value: "aps",

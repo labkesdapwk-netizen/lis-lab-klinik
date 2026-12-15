@@ -15,6 +15,7 @@ import { PenjaminBpjsField } from "@/components/pendaftaran/PenjaminBpjsField";
 import { PeringatanBpjs } from "@/components/pendaftaran/PeringatanBpjs";
 import { PatientSheet } from "@/components/pasien/PatientSheet";
 import { daftarAktif } from "@/lib/lab-api";
+import { SiapCetakLabel } from "@/components/pendaftaran/SiapCetakLabel";
 import { daftarDokter, dokterBawaan } from "@/lib/dokter";
 import { namaDokterValid } from "@/lib/nama-dokter";
 import { CATATAN_APS, PENGIRIM_APS, labelAsalPerujuk } from "@/lib/konsul";
@@ -708,7 +709,7 @@ function PendaftaranPage() {
       });
       toast.success(
         konsul
-          ? `Pasien terdaftar (${res.no_lab}), masuk antrean konsul dokter jaga`
+          ? `Pasien terdaftar (${res.no_lab}), masuk antrean konsultasi dokter`
           : `Order ${res.no_lab} tersimpan`
       );
       if (res?.pcare?.pesan) {
@@ -718,7 +719,7 @@ function PendaftaranPage() {
       navigate({
         to: "/order/$orderId",
         params: { orderId: res.id },
-        // Konsul dokter jaga belum punya pemeriksaan → label dicetak setelah dokter memilih tes.
+        // Konsultasi dokter belum punya pemeriksaan → label dicetak setelah dokter memilih tes.
         search: konsul ? {} : { label: 1 },
       });
     } catch (err) {
@@ -746,6 +747,7 @@ function PendaftaranPage() {
         title="Pendaftaran Pasien"
         description="Formulir permintaan pemeriksaan (MI 2) · cari pasien, isi data klinis, pilih pemeriksaan"
       />
+      <SiapCetakLabel />
 
       <div className="grid grid-cols-1 gap-3 pb-16 xl:grid-cols-[minmax(0,1fr)_320px] xl:pb-0">
         <div className="space-y-3">
@@ -819,17 +821,17 @@ function PendaftaranPage() {
             >
               <p className="text-[12px] text-muted-foreground">
                 Isian berikutnya menyesuaikan apakah pasien membawa surat pengantar atau dikonsulkan
-                ke dokter jaga.
+                ke dokter.
               </p>
             </Panel>
           ) : konsul ? (
             <Panel
               step="4"
-              title="Konsul dokter jaga"
+              title="Konsultasi dokter"
               description="Petugas hanya menyimpan identitas pasien"
             >
               <p className="text-[12px] text-muted-foreground">
-                Order disimpan dengan status <strong>Menunggu konsul</strong>. Dokter jaga mengisi
+                Order disimpan dengan status <strong>Menunggu konsultasi</strong>. Dokter mengisi
                 anamnesis, keterangan klinis/diagnosis, dan memilih pemeriksaan sebelum order
                 diteruskan ke pendaftaran.
               </p>

@@ -48,13 +48,13 @@ export async function simpanKlarifikasi(base44, data) {
   return { id: order.id, klarifikasi_waktu: new Date().toISOString() };
 }
 
-/** Arahkan order ke dokter jaga bila klarifikasi tidak dapat diselesaikan petugas. */
+/** Arahkan order ke dokter bila klarifikasi tidak dapat diselesaikan petugas. */
 export async function arahkanKeKonsul(base44, { order_id }) {
   const me = await base44.auth.me();
   const svc = base44.asServiceRole;
   const order = await orderPengantar(svc, order_id);
   if (order.status === "menunggu_konsul") {
-    throw new Error("Order sudah berada di antrean konsul dokter jaga.");
+    throw new Error("Order sudah berada di antrean konsultasi dokter.");
   }
 
   await auditedWrite(base44, {

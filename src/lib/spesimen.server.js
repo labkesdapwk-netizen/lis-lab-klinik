@@ -161,11 +161,11 @@ export async function simpanSampling(
   // Order tanpa identitas peminta atau keterangan klinis belum boleh dilanjutkan.
   if (!String(order.pengirim_nama || "").trim()) {
     throw new Error(
-      "Identitas peminta (nama dokter/pengirim) belum diisi — lengkapi lewat konsul dokter jaga."
+      "Identitas peminta (nama dokter/pengirim) belum diisi — lengkapi lewat konsultasi dokter."
     );
   }
   if (!String(order.diagnosis_klinis || "").trim()) {
-    throw new Error("Keterangan klinis/diagnosis belum diisi — lengkapi lewat konsul dokter jaga.");
+    throw new Error("Keterangan klinis/diagnosis belum diisi — lengkapi lewat konsultasi dokter.");
   }
   if (order.pengantar_klarifikasi && !String(order.klarifikasi_hasil || "").trim()) {
     throw new Error(

@@ -313,6 +313,10 @@
       "type": "string",
       "title": "Email dokter jaga yang mengonsul"
     },
+    "label_perlu_cetak": {
+      "type": "boolean",
+      "title": "Label spesimen belum dicetak (hasil konsultasi dokter)"
+    },
     "waktu_konsul": {
       "type": "string",
       "format": "date-time",

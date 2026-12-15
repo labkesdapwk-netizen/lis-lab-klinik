@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import QuickTextTextarea from "@/components/quicktext/QuickTextTextarea";
 import { batalkanKonsulFn } from "@/lib/server-fns";
 
-/** Dokter jaga membatalkan konsul beserta alasannya. */
+/** Dokter membatalkan konsul beserta alasannya. */
 export function BatalKonsulDialog({ order, onSelesai }) {
   const batalkan = useServerFn(batalkanKonsulFn);
   const [open, setOpen] = useState(false);
@@ -26,11 +26,11 @@ export function BatalKonsulDialog({ order, onSelesai }) {
     setSaving(true);
     try {
       await batalkan({ data: { order_id: order.id, alasan } });
-      toast.success("Konsul dibatalkan");
+      toast.success("Konsultasi dibatalkan");
       setOpen(false);
       onSelesai?.();
     } catch (err) {
-      toast.error(err?.message || "Gagal membatalkan konsul");
+      toast.error(err?.message || "Gagal membatalkan konsultasi");
     } finally {
       setSaving(false);
     }
@@ -41,12 +41,12 @@ export function BatalKonsulDialog({ order, onSelesai }) {
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="h-8 gap-1.5 text-[12px] text-red-600">
           <Ban className="h-3.5 w-3.5" />
-          Batalkan konsul
+          Batalkan konsultasi
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Batalkan konsul {order.no_lab}?</DialogTitle>
+          <DialogTitle>Batalkan konsultasi {order.no_lab}?</DialogTitle>
           <DialogDescription>
             Order akan berstatus batal dan tidak dilanjutkan ke pemeriksaan. Tuliskan alasan
             pembatalan untuk jejak audit.

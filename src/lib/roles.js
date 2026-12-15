@@ -3,8 +3,8 @@ export const LAB_ROLES = [
   { value: "pendaftaran", label: "Pendaftaran", description: "Pendaftaran pasien dan penerimaan spesimen" },
   {
     value: "dokter",
-    label: "Dokter Jaga",
-    description: "Konsul klinis & penentuan pemeriksaan pasien tanpa surat pengantar",
+    label: "Dokter",
+    description: "Konsultasi klinis & penentuan pemeriksaan pasien tanpa surat pengantar",
   },
   {
     value: "kasir",
@@ -49,12 +49,12 @@ export function canRegister(user) {
   return isAdmin(user) || user?.lab_role === "pendaftaran";
 }
 
-/** Konsul dokter jaga (antrean order tanpa surat pengantar). */
+/** Konsultasi dokter (antrean order tanpa surat pengantar). */
 export function canKonsul(user) {
   return isAdmin(user) || user?.lab_role === "dokter";
 }
 
-/** Peran dokter jaga murni (bukan admin) — hanya membuka modul konsul. */
+/** Peran dokter murni (bukan admin) — hanya membuka modul konsul. */
 export function isDokter(user) {
   return !isAdmin(user) && user?.lab_role === "dokter";
 }

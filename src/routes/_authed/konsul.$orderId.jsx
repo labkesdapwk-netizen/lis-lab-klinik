@@ -17,7 +17,7 @@ import { metaOrder } from "@/lib/order-meta";
 
 export const Route = createFileRoute("/_authed/konsul/$orderId")({
   component: KonsulDetail,
-  head: () => ({ meta: [{ title: "Konsul Order · LIS Labkes Purwakarta" }] }),
+  head: () => ({ meta: [{ title: "Konsultasi Dokter · LIS Labkes Purwakarta" }] }),
 });
 
 function KonsulDetail() {
@@ -62,7 +62,7 @@ function KonsulDetail() {
     return (
       <div>
         <Link to="/konsul" className="text-[12px] text-muted-foreground hover:underline">
-          ← Antrean konsul
+          ← Antrean konsultasi
         </Link>
         <p className="mt-3 rounded border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
           Order tidak ditemukan.
@@ -81,7 +81,7 @@ function KonsulDetail() {
         className="mb-2 inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:underline"
       >
         <ArrowLeft className="h-3 w-3" />
-        Antrean konsul
+        Antrean konsultasi
       </Link>
 
       <PageHeader
@@ -102,12 +102,12 @@ function KonsulDetail() {
 
       {!boleh ? (
         <p className="mt-3 rounded border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
-          Halaman ini hanya untuk dokter jaga dan admin laboratorium.
+          Halaman ini hanya untuk dokter dan admin laboratorium.
         </p>
       ) : menunggu ? (
         <div className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
           <Panel
-            title="Konsul dokter jaga"
+            title="Konsultasi dokter"
             description="Isi anamnesis & diagnosis, lalu pilih pemeriksaan yang diperlukan"
           >
             <FormKonsul
@@ -123,7 +123,7 @@ function KonsulDetail() {
               Pembatalan
             </p>
             <p className="mt-1 text-[11px] text-muted-foreground">
-              Bila pasien tidak jadi diperiksa, batalkan konsul beserta alasannya.
+              Bila pasien tidak jadi diperiksa, batalkan konsultasi beserta alasannya.
             </p>
             <div className="mt-2">
               <BatalKonsulDialog
@@ -135,7 +135,7 @@ function KonsulDetail() {
         </div>
       ) : (
         <p className="mt-3 rounded border border-dashed border-border px-3 py-4 text-[13px] text-muted-foreground">
-          Order ini sudah tidak menunggu konsul.{" "}
+          Order ini sudah tidak menunggu konsultasi.{" "}
           <Link
             to="/order/$orderId"
             params={{ orderId: order.id }}
