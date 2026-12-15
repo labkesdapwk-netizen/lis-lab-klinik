@@ -22,7 +22,20 @@ export function lupakanKunciPerangkat() {
   if (typeof window !== "undefined") window.localStorage.removeItem(KUNCI_STORAGE);
 }
 
-const SATUAN = ["", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
+const SATUAN = [
+  "",
+  "satu",
+  "dua",
+  "tiga",
+  "empat",
+  "lima",
+  "enam",
+  "tujuh",
+  "delapan",
+  "sembilan",
+  "sepuluh",
+  "sebelas",
+];
 
 /** Angka → kata bahasa Indonesia (0–9999), untuk suara panggilan. */
 export function terbilang(n) {
@@ -31,9 +44,11 @@ export function terbilang(n) {
   if (n < 20) return `${SATUAN[n - 10]} belas`;
   if (n < 100) return `${SATUAN[Math.floor(n / 10)]} puluh ${n % 10 ? SATUAN[n % 10] : ""}`.trim();
   if (n < 200) return `seratus ${n % 100 ? terbilang(n % 100) : ""}`.trim();
-  if (n < 1000) return `${SATUAN[Math.floor(n / 100)]} ratus ${n % 100 ? terbilang(n % 100) : ""}`.trim();
+  if (n < 1000)
+    return `${SATUAN[Math.floor(n / 100)]} ratus ${n % 100 ? terbilang(n % 100) : ""}`.trim();
   if (n < 2000) return `seribu ${n % 1000 ? terbilang(n % 1000) : ""}`.trim();
-  if (n < 10000) return `${SATUAN[Math.floor(n / 1000)]} ribu ${n % 1000 ? terbilang(n % 1000) : ""}`.trim();
+  if (n < 10000)
+    return `${SATUAN[Math.floor(n / 1000)]} ribu ${n % 1000 ? terbilang(n % 1000) : ""}`.trim();
   return String(n);
 }
 
@@ -101,6 +116,15 @@ export function buatPengumum() {
     sapa(teks) {
       antre = antre.then(async () => {
         await ctx?.resume?.();
+        await ucap(teks);
+      });
+      return antre;
+    },
+    /** Bel lalu ucapan bebas (mis. notifikasi QRIS masuk). */
+    umumkanTeks(teks) {
+      antre = antre.then(async () => {
+        await ctx?.resume?.();
+        await bunyiBel(ctx);
         await ucap(teks);
       });
       return antre;

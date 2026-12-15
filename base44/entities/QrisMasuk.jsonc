@@ -1,0 +1,85 @@
+{
+  "name": "QrisMasuk",
+  "type": "object",
+  // Notifikasi QRIS statis yang dibaca server dari email bank (server/qris-gmail.mjs).
+  // Hanya ditulis server (service role); kasir memilihnya saat mencatat pembayaran QRIS.
+  "properties": {
+    "rrn": {
+      "type": "string",
+      "title": "RRN"
+    },
+    "no_referensi_transaksi": {
+      "type": "string",
+      "title": "No. referensi transaksi"
+    },
+    "nominal": {
+      "type": "number",
+      "title": "Total nominal"
+    },
+    "waktu_transaksi": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu transaksi"
+    },
+    "tanggal": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal transaksi (WIB)"
+    },
+    "status_transaksi": {
+      "type": "string",
+      "title": "Status transaksi"
+    },
+    "nama_merchant": {
+      "type": "string",
+      "title": "Nama merchant"
+    },
+    "merchant_pan": {
+      "type": "string",
+      "title": "Merchant PAN"
+    },
+    "id_terminal": {
+      "type": "string",
+      "title": "ID terminal"
+    },
+    "customer_pan_akhir": {
+      "type": "string",
+      "title": "4 digit akhir Customer PAN"
+    },
+    "pengirim": {
+      "type": "string",
+      "title": "Alamat pengirim email"
+    },
+    "message_id": {
+      "type": "string",
+      "title": "Message-ID email"
+    },
+    "dipakai_payment_id": {
+      "type": "string",
+      "title": "Dipakai pada pembayaran"
+    },
+    "dipakai_no_kwitansi": {
+      "type": "string",
+      "title": "No. kwitansi"
+    },
+    "dipakai_no_lab": {
+      "type": "string",
+      "title": "No. lab"
+    }
+  },
+  "required": ["rrn", "nominal"],
+  "rls": {
+    "read": {
+      "$or": [
+        { "user_condition": { "role": "admin" } },
+        { "user_condition": { "data.lab_role": "admin" } },
+        { "user_condition": { "data.lab_role": "kasir" } },
+        { "user_condition": { "data.lab_role": "pimpinan" } },
+        { "user_condition": { "data.lab_role": "mutu" } }
+      ]
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

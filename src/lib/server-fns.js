@@ -90,6 +90,7 @@ import {
   catatCetakKwitansi,
   verifikasiKwitansi,
   muatKasir,
+  daftarQrisMasuk,
   rekapKas,
   setujuiPembatalan,
   simpanAlasanPembebasan,
@@ -192,7 +193,13 @@ export const setPeranFn = createServerFn({ method: "POST" })
 
 export const undangPenggunaFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ email: z.string().email(), lab_role: z.string(), full_name: z.string().max(120).optional() }))
+  .validator(
+    z.object({
+      email: z.string().email(),
+      lab_role: z.string(),
+      full_name: z.string().max(120).optional(),
+    })
+  )
   .handler(async ({ data, context }) => undangPenggunaServer(context.getBase44(), data));
 
 export const resetPasswordPenggunaFn = createServerFn({ method: "POST" })
@@ -319,9 +326,7 @@ const DataOrder = z.object({
   nama_pasien: z.string().max(160).optional(),
   tgl_lahir: z.string().max(20).optional(),
   jenis_kelamin: z.enum(["L", "P"]).optional(),
-  status_perkawinan: z
-    .enum(["belum_kawin", "kawin", "cerai_hidup", "cerai_mati", ""])
-    .optional(),
+  status_perkawinan: z.enum(["belum_kawin", "kawin", "cerai_hidup", "cerai_mati", ""]).optional(),
   sumber_permintaan: z.enum(["pengantar_luar", "konsul_dokter_jaga", "aps"]),
   aps_pernyataan: z.boolean().optional(),
   penjamin: z.enum(["umum", "bpjs", "fktp_mitra"]).optional(),
@@ -440,7 +445,6 @@ export const saranDokterPengirimFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => saranDokterPengirim(context.getBase44(), data));
 
 // ——— Spesimen: sampling, penerimaan, ambil ulang, penyimpanan ———
-
 
 const IdentitasSampling = z.enum(["nama", "tgl_lahir", "nik", "alamat"]);
 
@@ -669,7 +673,11 @@ export const buatKolektifFn = createServerFn({ method: "POST" })
       instansi_id: z.string().min(1, "Pilih instansi").max(80),
       tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Isi tanggal pemeriksaan"),
       keperluan: z.string().max(200).optional(),
-      dokter_pengirim: z.string().trim().min(2, "Isi nama penanggung jawab / dokter pengirim").max(160),
+      dokter_pengirim: z
+        .string()
+        .trim()
+        .min(2, "Isi nama penanggung jawab / dokter pengirim")
+        .max(160),
       pengirim_telp: z.string().trim().min(5, "Isi telepon penanggung jawab").max(40),
       nomor_surat: z.string().max(80).optional(),
       lokasi_pengambilan: z.string().max(160).optional(),
@@ -744,9 +752,7 @@ export const serahkanHasilFn = createServerFn({ method: "POST" })
 
 export const laporanTatFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(
-    z.object({ from: z.string().min(10).max(10), to: z.string().min(10).max(10) })
-  )
+  .validator(z.object({ from: z.string().min(10).max(10), to: z.string().min(10).max(10) }))
   .handler(async ({ data, context }) => laporanTat(context.getBase44(), data));
 
 export const laporKritisFn = createServerFn({ method: "POST" })
@@ -1030,7 +1036,10 @@ export const simpanSuhuFn = createServerFn({ method: "POST" })
           z.object({
             lokasi: z.string().min(1).max(160),
             suhu: z.union([z.number(), z.string().max(20)]),
-            kelembaban: z.union([z.number(), z.string().max(20)]).nullable().optional(),
+            kelembaban: z
+              .union([z.number(), z.string().max(20)])
+              .nullable()
+              .optional(),
             tindakan: z.string().max(600).optional(),
           })
         )
@@ -1046,13 +1055,7 @@ export const simpanTrainingFn = createServerFn({ method: "POST" })
     z.object({
       id: z.string().optional(),
       staff_id: z.string().min(1),
-      jenis: z.enum([
-        "orientasi",
-        "pelatihan_internal",
-        "pelatihan_eksternal",
-        "seminar",
-        "pkb",
-      ]),
+      jenis: z.enum(["orientasi", "pelatihan_internal", "pelatihan_eksternal", "seminar", "pkb"]),
       judul: z.string().min(1).max(200),
       penyelenggara: z.string().max(160).optional(),
       tanggal_mulai: z.string().max(20).optional(),
@@ -1486,6 +1489,11 @@ export const muatKasirFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ order_id: z.string().min(1) }))
   .handler(async ({ data, context }) => muatKasir(context.getBase44(), data));
+
+export const daftarQrisMasukFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tanggal: z.string().max(10).optional() }))
+  .handler(async ({ data, context }) => daftarQrisMasuk(context.getBase44(), data));
 
 export const simpanPembayaranFn = createServerFn({ method: "POST" })
   .middleware([requireUser])

@@ -4,6 +4,8 @@ import { SidebarNav } from "@/components/layout/SidebarNav";
 import { TopBar } from "@/components/layout/TopBar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { canKasir } from "@/lib/roles";
+import { PemberitahuanQris } from "@/components/kasir/PemberitahuanQris";
 
 const kunciCiut = (email) => `lis.sidebar.ciut.${email || "anon"}`;
 
@@ -33,6 +35,7 @@ export function AppShell({ children }) {
 
   return (
     <div className="min-h-screen bg-background">
+      <PemberitahuanQris aktif={canKasir(user)} />
       <aside
         className={cn(
           "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-slate-200 bg-white transition-[width] duration-150 lg:flex",
