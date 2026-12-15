@@ -31,12 +31,12 @@ export function TopBar({ user, onOpenMenu }) {
   }, []);
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-card/95 px-3 backdrop-blur md:px-6">
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/95 px-3 backdrop-blur md:px-6">
       <button
         type="button"
         onClick={onOpenMenu}
         aria-label="Buka menu"
-        className="flex h-9 w-9 items-center justify-center rounded border border-border text-foreground lg:hidden"
+        className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-foreground lg:hidden"
       >
         <Menu className="h-4 w-4" />
       </button>
@@ -54,14 +54,12 @@ export function TopBar({ user, onOpenMenu }) {
         </p>
       </div>
 
-      <div className="hidden items-center gap-1.5 rounded border border-border bg-muted px-2 py-1 md:flex">
-        <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-        <span className="text-[11px] font-semibold text-foreground">
-          {labelPeran(user?.lab_role)}
-        </span>
+      <div className="hidden items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1 md:flex">
+        <ShieldCheck className="h-3.5 w-3.5 text-sky-600" />
+        <span className="text-[11px] font-bold text-sky-700">{labelPeran(user?.lab_role)}</span>
       </div>
 
-      <div className="hidden text-right lg:block">
+      <div className="hidden rounded-xl border border-slate-200 px-2.5 py-1 text-right lg:block">
         <p className="tnum text-[11px] font-medium leading-tight text-foreground">{jam || "—"}</p>
         <p className="text-[10px] uppercase tracking-wide leading-tight text-muted-foreground">
           Waktu server
@@ -77,7 +75,13 @@ export function TopBar({ user, onOpenMenu }) {
         ) : null}
       </div>
 
-      <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 px-2 text-[12px]" title="Ganti password">
+      <Button
+        asChild
+        variant="outline"
+        size="sm"
+        className="h-8 gap-1.5 rounded-xl px-2.5 text-[12px]"
+        title="Ganti password"
+      >
         <Link to="/ganti-password">
           <KeyRound className="h-3.5 w-3.5" />
           <span className="hidden xl:inline">Password</span>
@@ -87,7 +91,7 @@ export function TopBar({ user, onOpenMenu }) {
       <Button
         variant="outline"
         size="sm"
-        className="h-8 gap-1.5 px-2 text-[12px]"
+        className="h-8 gap-1.5 rounded-xl px-2.5 text-[12px]"
         onClick={() => logout()}
       >
         <LogOut className="h-3.5 w-3.5" />
