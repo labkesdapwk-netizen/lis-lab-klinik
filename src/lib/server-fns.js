@@ -696,7 +696,9 @@ export const muatCetakFn = createServerFn({ method: "POST" })
 
 export const catatCetakFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ order_id: z.string().min(1) }))
+  .validator(
+    z.object({ order_id: z.string().min(1), bahasa: z.enum(["id", "en", "dua"]).optional() })
+  )
   .handler(async ({ data, context }) => catatCetak(context.getBase44(), data));
 
 /** Halaman publik verifikasi keaslian — tanpa login, hanya data tersamar.

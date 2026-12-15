@@ -144,6 +144,8 @@ export async function muatCetak(base44, { order_id }) {
           bagian: it.bagian || "Lain-lain",
           lab_rujukan: it.lab_rujukan || "",
           metode: test?.metode || "",
+          nama_en: test?.nama_en || "",
+          loinc_display: test?.loinc_display || "",
           tes_narkoba: !!test?.tes_narkoba,
           dasar_surat: Array.isArray(test?.dasar_surat) ? test.dasar_surat : [],
           hasil: hasil
@@ -188,7 +190,7 @@ export async function muatCetak(base44, { order_id }) {
 }
 
 /** Catat satu cetakan (termasuk cetak ulang) dan terbitkan token verifikasi. */
-export async function catatCetak(base44, { order_id }) {
+export async function catatCetak(base44, { order_id, bahasa = "id" }) {
   const me = await base44.auth.me();
   if (!me) throw tolakAkses("Anda harus masuk terlebih dahulu.");
   const svc = base44.asServiceRole;
@@ -220,6 +222,7 @@ export async function catatCetak(base44, { order_id }) {
       token_verifikasi: token,
       dicetak_oleh_email: me.email,
       waktu_cetak: now,
+      bahasa,
     },
   });
 

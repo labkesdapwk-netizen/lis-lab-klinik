@@ -26,6 +26,7 @@ const AWAL = {
   kop_1: "PEMERINTAH KABUPATEN PURWAKARTA",
   kop_2: "DINAS KESEHATAN",
   kop_3: "UPTD LABORATORIUM KESEHATAN KABUPATEN PURWAKARTA",
+  kop_en: "",
   alamat: "",
   telepon: "",
   dasar_tarif: "",
@@ -150,6 +151,7 @@ function PengaturanPage() {
         kop_1: form.kop_1.trim(),
         kop_2: form.kop_2.trim(),
         kop_3: form.kop_3.trim(),
+        kop_en: (form.kop_en || "").trim(),
         alamat: form.alamat.trim(),
         telepon: form.telepon.trim(),
         dasar_tarif: (form.dasar_tarif || "").trim(),
@@ -241,6 +243,17 @@ function PengaturanPage() {
                 value={form.kop_3}
                 maxLength={160}
                 onChange={(e) => ubah("kop_3", e.target.value)}
+              />
+            </Field>
+            <Field
+              label="Terjemahan kop (English)"
+              hint="Tampil di bawah kop pada hasil versi English / dua bahasa"
+            >
+              <Input
+                value={form.kop_en || ""}
+                maxLength={160}
+                placeholder="Purwakarta Regency Public Health Laboratory"
+                onChange={(e) => ubah("kop_en", e.target.value)}
               />
             </Field>
             <Field label="Alamat" hint="Tampil di bawah kop, satu baris">

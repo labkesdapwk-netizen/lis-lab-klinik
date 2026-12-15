@@ -16,10 +16,12 @@ import { isAdmin } from "@/lib/roles";
 import { MODE_KIRIM, FIELD_MCU } from "@/lib/pcare-bridging";
 import { OPSI_DASAR_SURAT } from "@/lib/surat";
 import { JENIS_TANPA_SPESIMEN } from "@/lib/spesimen";
+import { namaTesEn } from "@/lib/bahasa-hasil";
 
 const KOSONG = {
   kode: "",
   nama: "",
+  nama_en: "",
   bagian: "",
   metode: "",
   alat: "",
@@ -148,6 +150,7 @@ export function TestSheet({ open, onOpenChange, test, onSaved }) {
           data: {
             kode: form.kode.trim(),
             nama: form.nama.trim(),
+            nama_en: (form.nama_en || "").trim(),
             bagian: form.bagian,
             metode: form.metode,
             alat: form.alat,
@@ -224,6 +227,17 @@ export function TestSheet({ open, onOpenChange, test, onSaved }) {
 
           <Field label="Nama pemeriksaan" required>
             <Input value={form.nama} onChange={(e) => set("nama", e.target.value)} />
+          </Field>
+          <Field
+            label="Nama (English)"
+            hint="Untuk hasil versi English. Kosong = diterjemahkan otomatis dari kamus/LOINC."
+          >
+            <Input
+              value={form.nama_en || ""}
+              maxLength={160}
+              placeholder={namaTesEn({ test_nama: form.nama, loinc_display: form.loinc_display })}
+              onChange={(e) => set("nama_en", e.target.value)}
+            />
           </Field>
 
           <label className="flex items-start gap-2 rounded border border-border bg-muted/40 p-2.5 text-[12px]">

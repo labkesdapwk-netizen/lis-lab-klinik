@@ -240,3 +240,11 @@
     padding: 0 !important;
   }
 }
+/* Teks English pada lembar dua bahasa: baris kedua, miring, sedikit lebih kecil. */
+.hc-sheet .hc-en {
+  display: block;
+  font-size: 0.85em;
+  font-style: italic;
+  font-weight: 400;
+  text-transform: none;
+}

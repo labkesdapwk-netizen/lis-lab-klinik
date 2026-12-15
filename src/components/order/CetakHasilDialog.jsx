@@ -15,6 +15,7 @@ import { HasilCetak } from "@/components/order/HasilCetak";
 import { base44 } from "@/api/base44Client";
 import { catatCetakFn, muatCetakFn } from "@/lib/server-fns";
 import { unduhPdfA4 } from "@/lib/cetak-pdf";
+import { BAHASA_HASIL } from "@/lib/bahasa-hasil";
 
 const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -42,6 +43,7 @@ export function CetakHasilDialog({ open, onOpenChange, orderId, onPrinted }) {
   const [busy, setBusy] = useState(false);
   const [cetakAktif, setCetakAktif] = useState(false);
   const [logoUrl, setLogoUrl] = useState("");
+  const [bahasa, setBahasa] = useState("id");
   const pdfRef = useRef(null);
 
   const muat = useServerFn(muatCetakFn);
@@ -51,6 +53,7 @@ export function CetakHasilDialog({ open, onOpenChange, orderId, onPrinted }) {
     if (!open) {
       setJob(null);
       setCetakAktif(false);
+      setBahasa("id");
       return;
     }
     let alive = true;
@@ -91,7 +94,7 @@ export function CetakHasilDialog({ open, onOpenChange, orderId, onPrinted }) {
     if (busy) return null;
     setBusy(true);
     try {
-      const res = await catat({ data: { order_id: orderId } });
+      const res = await catat({ data: { order_id: orderId, bahasa } });
       setJob(res);
       onPrinted?.();
       return res;
@@ -113,7 +116,8 @@ export function CetakHasilDialog({ open, onOpenChange, orderId, onPrinted }) {
     }
     try {
       await tungguGambar(pdfRef.current);
-      await unduhPdfA4(pdfRef.current, `hasil-${data?.order?.no_lab || "lab"}.pdf`);
+      const akhiran = bahasa === "en" ? "-EN" : bahasa === "dua" ? "-ID-EN" : "";
+      await unduhPdfA4(pdfRef.current, `hasil-${data?.order?.no_lab || "lab"}${akhiran}.pdf`);
       toast.success("PDF hasil diunduh");
     } catch {
       toast.error("Gagal membuat PDF");
@@ -135,8 +139,8 @@ export function CetakHasilDialog({ open, onOpenChange, orderId, onPrinted }) {
           <DialogHeader>
             <DialogTitle>Cetak hasil laboratorium</DialogTitle>
             <DialogDescription>
-              Lembar A4 dengan kop laboratorium dan QR verifikasi keaslian. Setiap cetakan
-              tercatat, termasuk cetak ulang.
+              Lembar A4 dengan kop laboratorium dan QR verifikasi keaslian. Setiap cetakan tercatat,
+              termasuk cetak ulang.
             </DialogDescription>
           </DialogHeader>
 
@@ -151,10 +155,40 @@ export function CetakHasilDialog({ open, onOpenChange, orderId, onPrinted }) {
             </p>
           ) : (
             <>
+              <div className="flex items-center gap-2 text-[12px]">
+                <span className="font-semibold text-foreground">Bahasa:</span>
+                <div
+                  className="inline-flex overflow-hidden rounded border border-border"
+                  role="radiogroup"
+                >
+                  {BAHASA_HASIL.map(([nilai, label]) => (
+                    <button
+                      key={nilai}
+                      type="button"
+                      role="radio"
+                      aria-checked={bahasa === nilai}
+                      onClick={() => {
+                        setBahasa(nilai);
+                        setJob(null);
+                      }}
+                      className={`px-2.5 py-1 font-semibold ${
+                        bahasa === nilai
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-white text-muted-foreground hover:bg-muted"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[11px] text-muted-foreground">
+                  Terjemahan dokumen yang sama — No. Lab, validator & QR tetap.
+                </span>
+              </div>
               <div className="max-h-[58vh] overflow-auto rounded border border-border bg-slate-100 p-3">
                 <div style={{ zoom: 0.72 }}>
                   <div className="mx-auto w-[794px] bg-white shadow-sm">
-                    <HasilCetak data={siap} job={job} />
+                    <HasilCetak data={siap} job={job} bahasa={bahasa} />
                   </div>
                 </div>
               </div>
@@ -202,12 +236,12 @@ export function CetakHasilDialog({ open, onOpenChange, orderId, onPrinted }) {
           aria-hidden="true"
           style={{ position: "fixed", left: "-10000px", top: 0, width: 794 }}
         >
-          <HasilCetak data={siap} job={job} />
+          <HasilCetak data={siap} job={job} bahasa={bahasa} />
         </div>
       ) : null}
 
       <PrintArea aktif={cetakAktif} page="A4" onSelesai={() => setCetakAktif(false)}>
-        <HasilCetak data={siap} job={job} />
+        <HasilCetak data={siap} job={job} bahasa={bahasa} />
       </PrintArea>
     </>
   );
