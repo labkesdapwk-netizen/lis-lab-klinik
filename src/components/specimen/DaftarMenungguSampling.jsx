@@ -62,6 +62,11 @@ function menitTunggu(iso, sekarang) {
 }
 
 /** Warna lama tunggu: > 30 menit kuning, > 60 menit merah. */
+/** Siap diambil: sudah lunas, atau CITO (bayar menyusul). */
+function siapAmbil(o) {
+  return sudahBayar(o) || o.prioritas === "cito";
+}
+
 function warnaTunggu(menit) {
   if (menit > 60) return "font-semibold text-red-700";
   if (menit > 30) return "font-semibold text-amber-700";
@@ -102,6 +107,8 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimu
   const [baris, setBaris] = useState([]);
   const [memuat, setMemuat] = useState(true);
   const [cari, setCari] = useState("");
+  /** Saring antrean: semua / siap diambil (lunas atau CITO) / belum bayar. */
+  const [saring, setSaring] = useState("semua");
   const [sekarang, setSekarang] = useState(() => Date.now());
   const onDimuatRef = useRef(onDimuat);
   useEffect(() => {
@@ -172,24 +179,28 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimu
 
   const tampil = useMemo(() => {
     const q = cari.trim().toLowerCase();
-    if (!q) return baris;
-    return baris.filter(({ order: o }) =>
+    const tersaring =
+      saring === "semua"
+        ? baris
+        : baris.filter(({ order: o }) => siapAmbil(o) === (saring === "siap"));
+    if (!q) return tersaring;
+    return tersaring.filter(({ order: o }) =>
       [o.nama_pasien, o.no_rm, o.no_lab].some((v) =>
         String(v || "")
           .toLowerCase()
           .includes(q)
       )
     );
-  }, [baris, cari]);
+  }, [baris, cari, saring]);
 
-  const siap = baris.filter((b) => sudahBayar(b.order)).length;
+  const siap = baris.filter((b) => siapAmbil(b.order)).length;
 
   return (
     <Panel
       title={`Menunggu sampling · ${baris.length}`}
       description={
         baris.length
-          ? `${siap} siap diambil${baris.length > siap ? ` · ${baris.length - siap} belum bayar` : ""} — pemeriksaan & tabung tampil langsung; pindai barcode untuk membuka`
+          ? "Klik nama pasien atau pindai barcode untuk membuka."
           : "Tidak ada pasien yang menunggu sampling"
       }
       actions={
@@ -206,6 +217,40 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimu
         </div>
       }
     >
+      {baris.length ? (
+        <div role="radiogroup" aria-label="Saring antrean" className="mb-2 flex flex-wrap gap-1.5">
+          {[
+            ["semua", "Semua", baris.length],
+            ["siap", "Siap diambil", siap],
+            ["belum", "Belum bayar", baris.length - siap],
+          ].map(([v, l, n]) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={saring === v}
+              onClick={() => setSaring(v)}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold",
+                saring === v
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-card text-foreground hover:bg-muted"
+              )}
+            >
+              {l}
+              <span
+                className={cn(
+                  "tnum rounded-full px-1.5 text-[11px]",
+                  saring === v ? "bg-white/20" : "bg-muted"
+                )}
+              >
+                {n}
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       {baris.length > 5 ? (
         <div className="relative mb-2">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -281,7 +326,15 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimu
                   </span>
                   <span className="tnum text-[12px]">
                     {jamMenit(o.created_date)}
-                    <span className={cn("block text-[11px]", warnaTunggu(menit))}>
+                    <span
+                      className={cn("block text-[11px]", warnaTunggu(menit))}
+                      title={
+                        lebihSehari
+                          ? "Tertunda lebih dari 1 hari. Buka detail order untuk membatalkan atau menggabungkan."
+                          : undefined
+                      }
+                    >
+                      {lebihSehari ? "Tertunda " : ""}
                       {lamaTunggu(o.created_date, sekarang)}
                     </span>
                   </span>
@@ -292,11 +345,6 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimu
                     ) : (
                       <StatusBadge tone="yellow">Belum bayar</StatusBadge>
                     )}
-                    {lebihSehari ? (
-                      <span title="Tertunda lebih dari 1 hari — buka detail order untuk membatalkan atau menggabungkan">
-                        <StatusBadge tone="red">Tertunda &gt; 1 hari</StatusBadge>
-                      </span>
-                    ) : null}
                     {o.status === "perlu_sampel_ulang" ? (
                       <StatusBadge tone="orange">Sampel ulang</StatusBadge>
                     ) : null}

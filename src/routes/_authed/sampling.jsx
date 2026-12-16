@@ -122,17 +122,16 @@ function BannerBayar({ order }) {
   let teks = "";
   let nada = "red";
   if (order.prioritas === "cito") {
-    teks = "CITO — sampel boleh diambil dulu, pembayaran menyusul di kasir.";
+    teks = "CITO. Sampel boleh diambil dulu, pembayaran menyusul di kasir.";
     nada = "amber";
   } else if (order.penjamin === "bpjs") {
-    teks =
-      "Penjamin BPJS — pastikan bagian yang dibayar pasien (bila ada) sudah diselesaikan di kasir.";
+    teks = "Penjamin BPJS. Pastikan bagian yang dibayar pasien (bila ada) sudah lunas di kasir.";
     nada = "amber";
   } else if (order.penjamin === "fktp_mitra") {
-    teks = "FKTP mitra — tes yang ditanggung ditagihkan ke FKTP; sisanya dibayar pasien di kasir.";
+    teks = "FKTP mitra. Tes yang ditanggung ditagihkan ke FKTP, sisanya dibayar pasien di kasir.";
     nada = "amber";
   } else {
-    teks = "Belum bayar — arahkan pasien ke kasir sebelum sampel diambil.";
+    teks = "Belum bayar. Arahkan pasien ke kasir sebelum sampel diambil.";
   }
   return (
     <div
@@ -334,7 +333,7 @@ function SamplingPage() {
       toast.info("Antrean sampling kosong.");
       return;
     }
-    buka(pertama.order.no_lab, () => toast.error("Order tidak ditemukan — segarkan daftar"));
+    buka(pertama.order.no_lab, () => toast.error("Order tidak ditemukan. Segarkan daftar."));
   }
 
   return (
@@ -348,12 +347,12 @@ function SamplingPage() {
         onSubmit={cariKode}
         className="mb-3 flex flex-wrap items-end gap-2 rounded border border-border bg-card p-2"
       >
-        <Field label="Cari no. lab / pindai barcode (opsional)" className="min-w-[240px] flex-1">
+        <Field label="No. lab atau barcode" className="min-w-[240px] flex-1">
           <Input
             value={kode}
             onChange={(e) => setKode(e.target.value)}
-            placeholder="Atau klik nama pasien di daftar di bawah"
-            className="h-9 font-mono text-[13px] uppercase"
+            placeholder="Ketik no. lab atau pindai label, atau klik pasien di bawah"
+            className="h-9 font-mono text-[13px] uppercase placeholder:font-sans placeholder:normal-case"
           />
         </Field>
         <Button type="submit" variant="outline" className="h-9 gap-1.5" disabled={cari}>
@@ -372,7 +371,7 @@ function SamplingPage() {
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-emerald-300 bg-emerald-50 px-3 py-2">
           <CheckCircle2 className="h-5 w-5 text-emerald-700" />
           <p className="min-w-0 flex-1 text-[13px] text-emerald-900">
-            <b>Sampling {terakhir.nama} tersimpan</b> — {terakhir.jumlah} tabung terambil
+            <b>Sampling {terakhir.nama} tersimpan.</b> {terakhir.jumlah} tabung terambil
             {terakhir.kendala ? `, ${terakhir.kendala} gagal/ditunda (tetap di antrean)` : ""}.
           </p>
           <Button autoFocus onClick={pasienBerikutnya} disabled={cari} className="gap-1.5">
@@ -385,7 +384,7 @@ function SamplingPage() {
       {!hasil ? (
         <DaftarMenungguSampling
           onPilih={(o) =>
-            buka(o.no_lab, () => toast.error("Order tidak ditemukan — segarkan daftar"))
+            buka(o.no_lab, () => toast.error("Order tidak ditemukan. Segarkan daftar."))
           }
           segarkanKunci={segarkan}
           onDimuat={setAntre}
@@ -445,7 +444,7 @@ function SamplingPage() {
               <Langkah
                 no="1"
                 judul="Jelaskan tindakan & minta persetujuan"
-                keterangan="Arahkan laptop ke pasien — tanda tangan dengan touchpad/mouse"
+                keterangan="Arahkan layar ke pasien. Tanda tangan dengan touchpad atau mouse."
                 selesai={consentOk}
                 aktif={!consentOk}
               >
@@ -527,7 +526,7 @@ function SamplingPage() {
               <Langkah
                 no="2"
                 judul="Ambil sampel"
-                keterangan="Label dari pendaftaran · urutan order of draw (CLSI): sitrat → serum → heparin → EDTA → fluorida, lalu wadah non-darah · klik Gagal/Ditunda hanya bila ada kendala"
+                keterangan="Ambil sesuai urutan di bawah (CLSI). Tandai Gagal atau Ditunda hanya bila ada kendala."
                 selesai={sampelOk && consentOk}
                 aktif={consentOk}
               >
@@ -690,8 +689,8 @@ function SamplingPage() {
                       ) : null}
                       {puasa.status === "ya" && puasa.jam !== "" && Number(puasa.jam) < 8 ? (
                         <span className="text-[11px] font-semibold text-red-700">
-                          Kurang dari 8 jam — hasil glukosa puasa/lipid bisa tidak valid;
-                          informasikan ke ATLM/dokter atau tunda sampel.
+                          Kurang dari 8 jam. Hasil glukosa puasa/lipid bisa tidak valid. Beri tahu
+                          ATLM/dokter atau tunda sampel.
                         </span>
                       ) : null}
                     </div>
@@ -739,7 +738,7 @@ function SamplingPage() {
                   ) : (
                     <CheckCircle2 className="h-5 w-5" />
                   )}
-                  Selesai — identitas sudah dicocokkan
+                  Selesai, identitas sudah dicocokkan
                   {menunggu.length ? ` (${jumlahAmbil} tabung)` : ""}
                 </Button>
                 {syarat.length ? (
