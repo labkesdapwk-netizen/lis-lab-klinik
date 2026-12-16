@@ -46,7 +46,7 @@ function Tombol({ aktif, onClick, icon: Icon, children, title }) {
       className={cn(
         "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition-colors",
         aktif
-          ? "border-sky-600 bg-sky-600 text-white"
+          ? "border-sky-700 bg-sky-700 text-white"
           : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
       )}
     >

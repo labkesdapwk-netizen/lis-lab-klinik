@@ -10,7 +10,7 @@
     --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
-    --primary: 200 98% 39%;
+    --primary: 201 96% 32%;
     --primary-foreground: 0 0% 100%;
     --secondary: 210 40% 96%;
     --secondary-foreground: 222 47% 11%;
@@ -22,8 +22,8 @@
     --destructive-foreground: 0 0% 100%;
     --border: 214 32% 91%;
     --input: 214 32% 91%;
-    --ring: 200 98% 39%;
-    --chart-1: 200 98% 39%;
+    --ring: 201 96% 32%;
+    --chart-1: 201 96% 32%;
     --chart-2: 215 25% 27%;
     --chart-3: 35 92% 33%;
     --chart-4: 0 72% 51%;
@@ -35,12 +35,12 @@
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     --sidebar-background: 222 47% 20%;
     --sidebar-foreground: 210 40% 96%;
-    --sidebar-primary: 200 98% 39%;
+    --sidebar-primary: 201 96% 32%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 217 33% 26%;
     --sidebar-accent-foreground: 0 0% 100%;
     --sidebar-border: 217 33% 26%;
-    --sidebar-ring: 200 98% 39%;
+    --sidebar-ring: 201 96% 32%;
   }
 
   * {

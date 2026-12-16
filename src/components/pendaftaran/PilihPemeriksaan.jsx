@@ -284,9 +284,15 @@ export function PilihPemeriksaan({
             />
           ) : null}
           {denganTarif ? (
-            <span className="tnum shrink-0 text-[13px] text-foreground">
-              {tarif ? `Rp ${rupiah(tarif)}` : "—"}
-            </span>
+            tarif || terkunci || bpjs ? (
+              <span className="tnum shrink-0 text-[13px] text-foreground">
+                {tarif ? `Rp ${rupiah(tarif)}` : "—"}
+              </span>
+            ) : (
+              <span className="shrink-0 text-[12px] font-medium text-amber-700">
+                Belum bertarif
+              </span>
+            )
           ) : null}
         </label>
       </li>

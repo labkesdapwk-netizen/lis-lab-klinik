@@ -52,7 +52,7 @@ export function SidebarNav({ user, onNavigate, ciut = false, onCiut }) {
                 ciut ? (
                   <div className="mx-2 my-2 h-px bg-slate-200" />
                 ) : (
-                  <p className="px-2.5 pb-1 pt-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <p className="px-2.5 pb-1 pt-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                     {item.grup}
                   </p>
                 )
@@ -66,7 +66,7 @@ export function SidebarNav({ user, onNavigate, ciut = false, onCiut }) {
                   "flex items-center gap-2.5 rounded-xl text-[13px] font-semibold transition-colors",
                   ciut ? "justify-center p-2" : "px-2.5 py-1.5",
                   active
-                    ? "bg-sky-600 text-white shadow-sm"
+                    ? "bg-sky-700 text-white shadow-sm"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 )}
               >
@@ -103,7 +103,7 @@ export function SidebarNav({ user, onNavigate, ciut = false, onCiut }) {
         ) : null}
         {ciut ? null : (
           <p
-            className="px-2.5 pt-1 text-[10.5px] leading-relaxed text-slate-400"
+            className="px-2.5 pt-1 text-[10.5px] leading-relaxed text-slate-500"
             title={
               "Dasar hukum:\nKMK HK.01.07/MENKES/2011/2022\nSK Kadinkes 400.7.1/389-Dinkes/X/2023"
             }
