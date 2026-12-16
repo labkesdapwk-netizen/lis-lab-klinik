@@ -36,6 +36,16 @@ import { cariOrderDariKode } from "@/lib/spesimen-scan";
 import { simpanSamplingFn } from "@/lib/server-fns";
 import { LOKASI_DEFAULT } from "@/lib/quicktext";
 import { cn } from "@/lib/utils";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authed/sampling")({
   component: SamplingPage,
@@ -48,8 +58,7 @@ function Langkah({ no, judul, selesai, aktif, children, keterangan }) {
     <section
       className={cn(
         "rounded border bg-card",
-        aktif ? "border-primary/60 shadow-sm" : "border-border",
-        !aktif && !selesai && "opacity-70"
+        aktif ? "border-primary/60 shadow-sm" : "border-border"
       )}
     >
       <header className="flex items-center gap-2 border-b border-border px-3 py-2">
@@ -95,6 +104,15 @@ function ChipTutup({ jenis }) {
       />
       {t.warna}
     </span>
+  );
+}
+
+/** Pasien umum yang belum lunas: sampel semestinya menunggu pembayaran (CITO, BPJS, FKTP mitra dikecualikan). */
+function perluBayarDulu(order) {
+  return (
+    !sudahBayar(order) &&
+    order.prioritas !== "cito" &&
+    !["bpjs", "fktp_mitra"].includes(order.penjamin)
   );
 }
 
@@ -152,6 +170,7 @@ function SamplingPage() {
   const [tabung, setTabung] = useState({});
   const [puasa, setPuasa] = useState({ status: "", jam: "" });
   const [saving, setSaving] = useState(false);
+  const [konfirmBayar, setKonfirmBayar] = useState(false);
   const [segarkan, setSegarkan] = useState(0);
   const [consent, setConsent] = useState(null);
   const [sheetKonsen, setSheetKonsen] = useState(false);
@@ -262,11 +281,16 @@ function SamplingPage() {
     setTabung((t) => ({ ...t, [id]: { ...(t[id] || {}), ...patch } }));
   }
 
-  async function simpan() {
+  async function simpan(lanjutBelumBayar = false) {
     if (syarat.length) {
       toast.error(`Lengkapi: ${syarat.join(", ")}`);
       return;
     }
+    if (perluBayarDulu(hasil.order) && !lanjutBelumBayar) {
+      setKonfirmBayar(true);
+      return;
+    }
+    setKonfirmBayar(false);
     setSaving(true);
     try {
       const res = await kirimSampling({
@@ -377,20 +401,25 @@ function SamplingPage() {
             </Button>
             {/* Indikator langkah ringkas */}
             <ol className="ml-auto flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+              {/* Persetujuan tercentang setelah ditandatangani; sampel baru "siap disimpan"
+                  (centang hijau hanya untuk yang benar-benar selesai). */}
               {[
-                ["1", "Persetujuan", consentOk],
-                ["2", "Sampel", sampelOk],
-              ].map(([no, label, ok]) => (
+                ["1", "Persetujuan", consentOk ? "selesai" : ""],
+                ["2", "Sampel", sampelOk ? "siap" : ""],
+              ].map(([no, label, st]) => (
                 <li
                   key={no}
                   className={cn(
                     "inline-flex items-center gap-1 rounded-full border px-2 py-0.5",
-                    ok
+                    st === "selesai"
                       ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                      : "border-border bg-card text-muted-foreground"
+                      : st === "siap"
+                        ? "border-sky-300 bg-sky-50 text-sky-900"
+                        : "border-border bg-card text-muted-foreground"
                   )}
                 >
-                  {ok ? <Check className="h-3 w-3" /> : `${no}.`} {label}
+                  {st === "selesai" ? <Check className="h-3 w-3" /> : `${no}.`} {label}
+                  {st === "siap" ? " · siap disimpan" : ""}
                 </li>
               ))}
             </ol>
@@ -437,7 +466,7 @@ function SamplingPage() {
                   ) : (
                     <FileSignature className="h-4 w-4" />
                   )}
-                  <div className="min-w-0 flex-1 text-[12px]">
+                  <div className="min-w-[14rem] flex-1 text-[12px]">
                     <p className="font-semibold">
                       {consentMenolak
                         ? `Pasien menolak tindakan · ${formatJamMenit(consent.waktu)}`
@@ -701,9 +730,9 @@ function SamplingPage() {
                 </div>
                 <Button
                   size="lg"
-                  className="ml-auto h-12 gap-2 px-5 text-[14px]"
+                  className="ml-auto h-auto min-h-12 w-full gap-2 whitespace-normal px-5 py-2 text-[14px] sm:w-auto"
                   disabled={saving || syarat.length > 0 || !menunggu.length}
-                  onClick={simpan}
+                  onClick={() => simpan()}
                 >
                   {saving ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -723,6 +752,22 @@ function SamplingPage() {
           )}
         </div>
       ) : null}
+
+      <AlertDialog open={konfirmBayar} onOpenChange={setKonfirmBayar}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Pasien belum bayar</AlertDialogTitle>
+            <AlertDialogDescription>
+              {hasil?.order?.nama_pasien || "Pasien ini"} belum melunasi tagihan. Sebaiknya arahkan
+              ke kasir dulu. Tetap simpan sampling sekarang?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal, ke kasir dulu</AlertDialogCancel>
+            <AlertDialogAction onClick={() => simpan(true)}>Tetap simpan</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {hasil ? (
         <ConsentForm
