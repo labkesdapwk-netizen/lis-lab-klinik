@@ -7,7 +7,6 @@ import { rupiah } from "@/lib/format";
 import { namaBersapaan } from "@/lib/pasien";
 import { LABEL_LAYANAN_BPJS } from "@/lib/frekuensi-bpjs";
 import { metaPcare } from "@/lib/pcare";
-import { jumlahLabel } from "@/lib/spesimen";
 import { lompatKeIsian } from "@/lib/lompat-isian";
 import { cn } from "@/lib/utils";
 
@@ -26,16 +25,6 @@ export function OrderSummary({
   pcare = null,
   fktpNama = "",
 }) {
-  const spesimen = useMemo(() => {
-    const map = new Map();
-    tes.forEach((t) => {
-      const sp = t.jenis_spesimen || "Lainnya";
-      if (!map.has(sp)) map.set(sp, []);
-      map.get(sp).push(t);
-    });
-    return [...map.entries()];
-  }, [tes]);
-
   const konsul = form.sumber_permintaan === "konsul_dokter_jaga";
   const aps = form.sumber_permintaan === "aps";
   const bpjs = form.penjamin === "bpjs";
@@ -94,20 +83,22 @@ export function OrderSummary({
               ? "Konsultasi dokter"
               : aps
                 ? "Atas permintaan sendiri (APS)"
-                : form.dokter_pengirim || form.nama_faskes_perujuk || "—"}
+                : form.dokter_pengirim || form.nama_faskes_perujuk || "Belum diisi"}
           </p>
           <p className="tnum truncate text-muted-foreground">
             {konsul
               ? "Pemeriksaan ditentukan dokter"
               : aps
                 ? "Tanpa dokter pengirim"
-                : form.pengirim_telp || "—"}
+                : form.pengirim_telp || ""}
           </p>
         </div>
         <div className="col-span-2">
           <p className="uppercase tracking-wide text-muted-foreground">Asal / lokasi</p>
-          <p className="truncate font-semibold">{form.asal_ruang || "—"}</p>
-          <p className="truncate text-muted-foreground">{form.lokasi_pengambilan || "—"}</p>
+          <p className="truncate font-semibold">{form.asal_ruang || "Belum diisi"}</p>
+          {form.lokasi_pengambilan ? (
+            <p className="truncate text-muted-foreground">{form.lokasi_pengambilan}</p>
+          ) : null}
         </div>
         <div className="col-span-2">
           <p className="uppercase tracking-wide text-muted-foreground">Penjamin</p>
@@ -145,71 +136,15 @@ export function OrderSummary({
         </div>
       </div>
 
-      <div className="border-t border-border pt-2">
-        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-          {konsul
-            ? "Pemeriksaan"
-            : `Pemeriksaan · ${tes.length} tes · ${jumlahLabel(spesimen.map(([sp]) => sp))} label`}
-        </p>
-        {konsul ? (
+      {/* Daftar tes & total ada di panel Terpilih; di sini hanya catatan untuk konsultasi dokter. */}
+      {konsul ? (
+        <div className="border-t border-border pt-2">
+          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Pemeriksaan</p>
           <p className="mt-1 text-[12px] text-muted-foreground">
-            Pemeriksaan ditentukan dokter saat konsultasi.
+            Pemeriksaan dan tarif ditentukan setelah konsultasi dokter.
           </p>
-        ) : tes.length === 0 ? (
-          <p className="mt-1 text-[12px] text-muted-foreground">Belum ada pemeriksaan dipilih.</p>
-        ) : (
-          <div className="mt-1 space-y-1.5">
-            {spesimen.map(([sp, daftar]) => (
-              <div key={sp}>
-                <p className="text-[11px] font-semibold text-teal-800">{sp}</p>
-                <ul className="space-y-1">
-                  {daftar.map((t) => (
-                    <li key={t.kode} className="flex items-center gap-1.5">
-                      <span className="min-w-0 flex-1 truncate text-[11px]">{t.nama}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="border-t border-border pt-2">
-        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Total tarif</p>
-        {konsul ? (
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            Total tarif dihitung setelah konsultasi dokter.
-          </p>
-        ) : biaya.paket.length || biaya.satuan.jumlah ? (
-          <ul className="mt-1 space-y-0.5 text-[11px]">
-            {biaya.paket.map((p) => (
-              <li key={p.nama} className="flex justify-between gap-2">
-                <span className="truncate text-muted-foreground">Paket {p.nama}</span>
-                <span className="tnum shrink-0">Rp {rupiah(p.tarif)}</span>
-              </li>
-            ))}
-            {biaya.satuan.jumlah ? (
-              <li className="flex justify-between gap-2">
-                <span className="truncate text-muted-foreground">
-                  Tes satuan · {biaya.satuan.jumlah}
-                </span>
-                <span className="tnum shrink-0">Rp {rupiah(biaya.satuan.total)}</span>
-              </li>
-            ) : null}
-          </ul>
-        ) : (
-          <p className="mt-1 text-[11px] text-muted-foreground">Belum ada pemeriksaan dipilih.</p>
-        )}
-        {konsul ? null : (
-          <div className="mt-1 flex items-baseline justify-between border-t border-dashed border-border pt-1">
-            <span className="text-[11px] font-semibold text-foreground">Total</span>
-            <span className="tnum text-[14px] font-bold text-foreground">
-              Rp {rupiah(biaya.total)}
-            </span>
-          </div>
-        )}
-      </div>
+        </div>
+      ) : null}
 
       {!bpjs && !konsul && biaya.tanpaTarif?.length ? (
         <div
@@ -243,7 +178,7 @@ export function OrderSummary({
       {kurang.length ? (
         <div className="rounded border border-yellow-300 bg-yellow-50 px-2 py-1.5 text-[11px] text-yellow-900">
           <p className="mb-1 font-semibold">
-            Belum lengkap ({kurang.length}) — klik untuk ke isian:
+            Belum lengkap ({kurang.length}). Klik untuk ke isian:
           </p>
           <ul className="flex flex-wrap gap-1">
             {kurang.map((k) => (

@@ -231,6 +231,7 @@ export function PilihPemeriksaan({
     const tidakDijamin = bpjs && !t.dijamin_bpjs;
     const disorot = kata && indeks.get(t.kode) === sorot;
     const tarif = bpjs ? t.tarif_bpjs : t.tarif;
+    const itemSks = Array.isArray(t.dasar_surat) && t.dasar_surat.includes("sehat_jasmani");
     return (
       <li key={t.kode}>
         <label
@@ -267,6 +268,26 @@ export function PilihPemeriksaan({
             )}
           >
             {t.nama}
+            {denganTarif ? (
+              <span
+                className={cn(
+                  "tnum mt-0.5 block text-[12px] font-normal",
+                  tarif || terkunci || bpjs || itemSks
+                    ? "text-muted-foreground"
+                    : "font-medium text-amber-700"
+                )}
+              >
+                {tarif
+                  ? `Rp ${rupiah(tarif)}`
+                  : terkunci
+                    ? "Dalam paket"
+                    : bpjs
+                      ? "Tanpa tarif BPJS"
+                      : itemSks
+                        ? "Rp 0 (lewat paket SKS)"
+                        : "Belum bertarif"}
+              </span>
+            ) : null}
           </span>
           {terkunci ? (
             <Lock className="mt-[3px] h-3 w-3 shrink-0 text-sky-700" aria-label="Dari paket" />
@@ -282,17 +303,6 @@ export function PilihPemeriksaan({
               title={kritis.map((p) => p.pesan).join(" · ")}
               className="mt-[2px] h-3.5 w-3.5 shrink-0 text-yellow-500"
             />
-          ) : null}
-          {denganTarif ? (
-            tarif || terkunci || bpjs ? (
-              <span className="tnum shrink-0 text-[13px] text-foreground">
-                {tarif ? `Rp ${rupiah(tarif)}` : "—"}
-              </span>
-            ) : (
-              <span className="shrink-0 text-[12px] font-medium text-amber-700">
-                Belum bertarif
-              </span>
-            )
           ) : null}
         </label>
       </li>

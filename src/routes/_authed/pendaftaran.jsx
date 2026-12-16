@@ -922,7 +922,7 @@ function PendaftaranPage() {
           <Panel
             step="2"
             title="Sumber permintaan & penjamin"
-            description="Wajib — menentukan alur order dan siapa yang membayar"
+            description="Wajib. Menentukan alur order dan siapa yang membayar."
             id="panel-sumber"
             onFocusCapture={masukPanel(2)}
             ringkas={kuncup(2) ? ringkasSumber : null}
@@ -939,7 +939,7 @@ function PendaftaranPage() {
                 <p className="mb-1 text-[12px] font-semibold text-foreground">
                   Penjamin
                   <span className="ml-1 font-normal text-muted-foreground">
-                    — Umum, BPJS (Prolanis/skrining), atau FKTP mitra
+                    Umum, BPJS (Prolanis/skrining), atau FKTP mitra
                   </span>
                 </p>
                 <PenjaminBpjsField
@@ -986,7 +986,7 @@ function PendaftaranPage() {
                 <Panel
                   step="3"
                   title="Atas permintaan sendiri (APS)"
-                  description="Tanpa surat pengantar dan tanpa dokter — pasien memilih pemeriksaan sendiri"
+                  description="Tanpa surat pengantar dan tanpa dokter. Pasien memilih pemeriksaan sendiri."
                   id="panel-klinis"
                   onFocusCapture={masukPanel(3)}
                   ringkas={kuncup(3) ? ringkasKlinis : null}
@@ -1026,7 +1026,7 @@ function PendaftaranPage() {
                 <Panel
                   step="3"
                   title="Data klinis & surat pengantar"
-                  description="Salin sesuai surat pengantar — petugas tidak menentukan diagnosis"
+                  description="Salin sesuai surat pengantar. Petugas tidak menentukan diagnosis."
                   id="panel-klinis"
                   onFocusCapture={masukPanel(3)}
                   ringkas={kuncup(3) ? ringkasKlinis : null}
@@ -1045,7 +1045,7 @@ function PendaftaranPage() {
                 step="4"
                 onFocusCapture={masukPanel(4)}
                 title="Pemeriksaan"
-                description="Centang paket atau pemeriksaan seperti formulir permintaan kertas — pencarian tetap tersedia"
+                description="Centang paket atau pemeriksaan, atau cari dengan kotak pencarian."
               >
                 <div className="space-y-3">
                   <StripPasien
