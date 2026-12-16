@@ -34,7 +34,11 @@ function SerahHasilPage() {
     try {
       const list = await daftarAktif(
         "Order",
-        { status: "selesai", tgl_order: { $gte: from, $lte: to } },
+        {
+          // Selesai = siap diserahkan; diperiksa + hasil_sebagian = hasil sementara bisa dicetak.
+          $or: [{ status: "selesai" }, { status: "diperiksa", hasil_sebagian: true }],
+          tgl_order: { $gte: from, $lte: to },
+        },
         { sort: "-tgl_permintaan", limit: 500 }
       );
       setOrders(list);
@@ -52,9 +56,15 @@ function SerahHasilPage() {
     if (!q) return orders;
     return orders.filter(
       (o) =>
-        String(o.no_lab || "").toLowerCase().includes(q) ||
-        String(o.nama_pasien || "").toLowerCase().includes(q) ||
-        String(o.no_rm || "").toLowerCase().includes(q)
+        String(o.no_lab || "")
+          .toLowerCase()
+          .includes(q) ||
+        String(o.nama_pasien || "")
+          .toLowerCase()
+          .includes(q) ||
+        String(o.no_rm || "")
+          .toLowerCase()
+          .includes(q)
     );
   }, [orders, cari]);
 
@@ -96,7 +106,15 @@ function SerahHasilPage() {
     {
       key: "status",
       header: "Status",
-      render: (r) => <StatusBadge tone="green">Siap diserahkan</StatusBadge>,
+      sortValue: (r) => (r.status === "selesai" ? 0 : 1),
+      render: (r) =>
+        r.status === "selesai" ? (
+          <StatusBadge tone="green">Siap diserahkan</StatusBadge>
+        ) : (
+          <span title="Sebagian hasil sudah divalidasi; hasil sementara dapat dicetak dari detail order">
+            <StatusBadge tone="yellow">Sebagian selesai</StatusBadge>
+          </span>
+        ),
     },
     {
       key: "pcare",
@@ -119,11 +137,13 @@ function SerahHasilPage() {
     <div>
       <PageHeader
         title="Serah Hasil"
-        description="Order selesai yang hasilnya belum diserahkan kepada pasien, keluarga, atau pengirim"
+        description="Order selesai yang hasilnya belum diserahkan, serta order sebagian selesai (hasil sementara)"
         actions={
           <span className="inline-flex items-center gap-1.5 rounded border border-border bg-card px-2 py-1 text-[12px]">
             <Handshake className="h-3.5 w-3.5 text-primary" />
-            <span className="tnum font-bold">{rows.length}</span>
+            <span className="tnum font-bold">
+              {rows.filter((r) => r.status === "selesai").length}
+            </span>
             <span className="text-muted-foreground">menunggu serah</span>
           </span>
         }

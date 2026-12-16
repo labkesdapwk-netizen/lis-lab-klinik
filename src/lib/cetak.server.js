@@ -128,14 +128,19 @@ export async function muatCetak(base44, { order_id }) {
   ]);
 
   const log = daftar(logs);
+  // Order belum selesai → lembar HASIL SEMENTARA: hanya hasil yang sudah divalidasi yang tampil,
+  // sisanya "Dalam proses".
+  const sementara = !["selesai", "diserahkan"].includes(order.status);
 
   return {
     order,
+    sementara,
     patient,
     setting,
     items: urutkanItemHasil(
       daftarItem.map((it) => {
-        const hasil = perItem.get(it.id) || null;
+        const semua = perItem.get(it.id) || null;
+        const hasil = sementara && semua?.status !== "divalidasi" ? null : semua;
         const test = petaTest[it.test_kode] || null;
         return {
           id: it.id,
@@ -148,6 +153,7 @@ export async function muatCetak(base44, { order_id }) {
           loinc_display: test?.loinc_display || "",
           tes_narkoba: !!test?.tes_narkoba,
           dasar_surat: Array.isArray(test?.dasar_surat) ? test.dasar_surat : [],
+          dalam_proses: sementara && !hasil,
           hasil: hasil
             ? {
                 id: hasil.id,
@@ -186,6 +192,8 @@ export async function muatCetak(base44, { order_id }) {
     revisi: daftar(revisi).sort((a, b) => (b.versi_baru || 0) - (a.versi_baru || 0)),
     jumlahCetak: log.length,
     printTerakhir: log[0] || null,
+    // Cetakan sementara terakhir: dicantumkan pada hasil akhir ("menggantikan hasil sementara…").
+    sementaraTerakhir: log.find((l) => l.jenis === "sementara") || null,
   };
 }
 
@@ -196,11 +204,38 @@ export async function catatCetak(base44, { order_id, bahasa = "id" }) {
   const svc = base44.asServiceRole;
 
   const order = await svc.entities.Order.get(order_id);
-  if (!["selesai", "diserahkan"].includes(order.status)) {
-    throw new Error("Hasil hanya dapat dicetak bila order sudah selesai divalidasi.");
+  const akhir = ["selesai", "diserahkan"].includes(order.status);
+  if (akhir) {
+    const cek = await bolehSelesaikan(svc, order_id);
+    if (!cek.ok) throw new Error(`Hasil belum dapat dicetak: ${cek.alasan}`);
+  } else {
+    // Hasil sementara: minimal satu hasil divalidasi & hasil kritis yang divalidasi sudah dilapor.
+    if (["batal", "perlu_sampel_ulang"].includes(order.status)) {
+      throw new Error("Order ini tidak dapat dicetak.");
+    }
+    const valid = daftar(
+      await svc.entities.Result.filter(
+        { order_id, is_deleted: { $ne: true }, status: "divalidasi" },
+        { limit: 300 }
+      )
+    );
+    if (!valid.length) {
+      throw new Error("Belum ada hasil yang divalidasi — hasil sementara belum dapat dicetak.");
+    }
+    const kritis = valid.filter((h) => h.is_kritis);
+    if (kritis.length) {
+      const lapor = daftar(
+        await svc.entities.CriticalReport.filter(
+          { order_id, is_deleted: { $ne: true } },
+          { limit: 300 }
+        )
+      );
+      const dilapor = new Set(lapor.map((l) => l.result_id));
+      const kurang = kritis.filter((h) => !dilapor.has(h.id)).length;
+      if (kurang)
+        throw new Error(`Hasil belum dapat dicetak: ${kurang} hasil kritis belum dilaporkan.`);
+    }
   }
-  const cek = await bolehSelesaikan(svc, order_id);
-  if (!cek.ok) throw new Error(`Hasil belum dapat dicetak: ${cek.alasan}`);
 
   const logs = daftar(
     await svc.entities.PrintLog.filter(
@@ -223,10 +258,17 @@ export async function catatCetak(base44, { order_id, bahasa = "id" }) {
       dicetak_oleh_email: me.email,
       waktu_cetak: now,
       bahasa,
+      jenis: akhir ? "akhir" : "sementara",
     },
   });
 
-  return { token, versi_cetak: logs.length + 1, waktu_cetak: now, oleh: me.email };
+  return {
+    token,
+    versi_cetak: logs.length + 1,
+    waktu_cetak: now,
+    oleh: me.email,
+    jenis: akhir ? "akhir" : "sementara",
+  };
 }
 
 /** Halaman publik: keaslian satu lembar hasil berdasarkan token cetak. */
@@ -259,6 +301,8 @@ export async function verifikasiCetak(base44, { kode }) {
 
   const waktuValidasi = hasil
     .map((h) => h.waktu_validasi)
+    // Lembar sementara: hanya validasi yang sudah ada saat lembar dicetak.
+    .filter((w) => log.jenis !== "sementara" || !log.waktu_cetak || String(w) <= log.waktu_cetak)
     .filter(Boolean)
     .sort()
     .pop();
@@ -267,6 +311,17 @@ export async function verifikasiCetak(base44, { kode }) {
   const sesudah = revisi.filter(
     (r) => r.waktu && log.waktu_cetak && String(r.waktu) > String(log.waktu_cetak)
   );
+  // Lembar sementara: beri tahu bila hasil akhir sudah terbit.
+  let akhirTerbit = null;
+  if (log.jenis === "sementara") {
+    akhirTerbit =
+      daftar(
+        await svc.entities.PrintLog.filter(
+          { order_id: order.id, jenis: "akhir", is_deleted: { $ne: true } },
+          { sort: "waktu_cetak", limit: 1 }
+        )
+      )[0] || null;
+  }
 
   return {
     no_lab: order.no_lab,
@@ -277,5 +332,7 @@ export async function verifikasiCetak(base44, { kode }) {
     waktu_cetak: log.waktu_cetak || "",
     status: sesudah.length ? "revisi" : "asli",
     jumlah_revisi: sesudah.length,
+    lembar: log.jenis === "sementara" ? "sementara" : "akhir",
+    waktu_akhir: akhirTerbit?.waktu_cetak || "",
   };
 }

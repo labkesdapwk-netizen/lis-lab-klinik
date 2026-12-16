@@ -367,6 +367,11 @@
       "type": "string",
       "title": "Nama kegiatan pemeriksaan kolektif"
     },
+    "hasil_sebagian": {
+      "type": "boolean",
+      "default": false,
+      "title": "Sebagian hasil sudah divalidasi (hasil sementara dapat dicetak)"
+    },
     "status": {
       "type": "string",
       "title": "Status order",

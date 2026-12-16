@@ -254,6 +254,8 @@ function OrderDetail() {
 
   const m = metaOrder(order.status);
   const bolehCetak = ["selesai", "diserahkan"].includes(order.status);
+  // Sebagian hasil sudah divalidasi → hasil sementara boleh dicetak (mis. kimia selesai dulu).
+  const bolehSementara = !bolehCetak && !!order.hasil_sebagian;
   const jenisSurat = jenisSuratTersedia(items, testSurat);
   const sudahTerkirim = submission && !["sebagian", "gagal"].includes(submission.status);
   const labelKirim = sudahTerkirim
@@ -296,16 +298,19 @@ function OrderDetail() {
           <Button
             size="sm"
             className="h-8 gap-1.5 text-[12px]"
-            disabled={!bolehCetak}
+            variant={bolehSementara ? "outline" : "default"}
+            disabled={!bolehCetak && !bolehSementara}
             title={
               bolehCetak
                 ? "Cetak lembar hasil A4"
-                : "Aktif setelah order selesai (semua hasil divalidasi & kritis dilaporkan)"
+                : bolehSementara
+                  ? "Cetak hasil yang sudah divalidasi; pemeriksaan lain tertulis 'Dalam proses'"
+                  : "Aktif setelah order selesai (semua hasil divalidasi & kritis dilaporkan)"
             }
             onClick={() => setCetakOpen(true)}
           >
             <FileText className="h-3.5 w-3.5" />
-            Cetak hasil
+            {bolehSementara ? "Cetak hasil sementara" : "Cetak hasil"}
           </Button>
           {jenisSurat.map((jenis) => (
             <Button
@@ -404,6 +409,9 @@ function OrderDetail() {
               </StatusBadge>
             ) : null}
             <StatusBadge tone={m.tone}>{m.label}</StatusBadge>
+            {order.hasil_sebagian ? (
+              <StatusBadge tone="yellow">Sebagian selesai</StatusBadge>
+            ) : null}
             <StatusBadge tone={metaBayar(order.status_bayar).tone}>
               {metaBayar(order.status_bayar).label}
             </StatusBadge>

@@ -66,6 +66,7 @@ import {
 import { laporanTat } from "@/lib/tat.server";
 import {
   kunciLotQc,
+  statusQcHariIni,
   selesaikanTindakan,
   simpanBahanQc,
   simpanQcHarian,
@@ -633,6 +634,14 @@ export const simpanHasilFn = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => simpanHasil(context.getBase44(), data));
+
+/** Status QC hari ini per kode tes (cek otomatis sebelum verifikasi; tidak memblokir). */
+export const statusQcFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ kodes: z.array(z.string().max(40)).max(200) }))
+  .handler(async ({ data, context }) =>
+    statusQcHariIni(context.getBase44().asServiceRole, data.kodes)
+  );
 
 export const verifikasiHasilFn = createServerFn({ method: "POST" })
   .middleware([requireUser])

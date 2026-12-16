@@ -32,6 +32,7 @@ const AWAL = {
   dasar_tarif: "",
   logo: "",
   blokir_hasil_tanpa_qc: false,
+  verifikator_beda: false,
   terima_otomatis_saat_sampling: false,
   lokasi_suhu: LOKASI_SUHU_AWAL,
   nama_laboratorium: "UPTD Laboratorium Kesehatan Kabupaten Purwakarta",
@@ -169,6 +170,7 @@ function PengaturanPage() {
         format_nomor_sks: (form.format_nomor_sks || "").trim(),
         format_nomor_skbw: (form.format_nomor_skbw || "").trim(),
         blokir_hasil_tanpa_qc: !!form.blokir_hasil_tanpa_qc,
+        verifikator_beda: !!form.verifikator_beda,
         terima_otomatis_saat_sampling: !!form.terima_otomatis_saat_sampling,
         lokasi_suhu: (form.lokasi_suhu || [])
           .map((l) => ({
@@ -509,6 +511,22 @@ function PengaturanPage() {
                 Bila aktif, hasil pemeriksaan numerik tidak dapat disimpan untuk alat dan tes yang
                 belum memiliki QC diterima hari ini, atau QC terakhirnya ditolak tanpa tindakan
                 perbaikan yang selesai. Bawaan: mati.
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 flex items-start gap-2.5 border-t border-border pt-3">
+            <Switch
+              checked={!!form.verifikator_beda}
+              onCheckedChange={(v) => ubah("verifikator_beda", v)}
+            />
+            <div className="min-w-0">
+              <p className="text-[12px] font-semibold text-foreground">
+                Verifikasi harus oleh ATLM lain (bukan pemeriksa)
+              </p>
+              <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                Bila aktif, ATLM yang mengisi hasil tidak dapat memverifikasi hasilnya sendiri
+                (pemeriksaan ganda / double check). Aktifkan bila jumlah ATLM per shift mencukupi.
+                Bawaan: mati.
               </p>
             </div>
           </div>

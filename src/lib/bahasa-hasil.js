@@ -9,6 +9,16 @@ export const BAHASA_HASIL = [
 
 const LABEL = {
   judul: ["HASIL PEMERIKSAAN LABORATORIUM", "LABORATORY TEST RESULT"],
+  judul_sementara: ["HASIL SEMENTARA PEMERIKSAAN LABORATORIUM", "INTERIM LABORATORY REPORT"],
+  banner_sementara: [
+    "HASIL SEMENTARA — sebagian pemeriksaan masih dalam proses. Hasil akhir akan diterbitkan setelah seluruh pemeriksaan divalidasi.",
+    "INTERIM REPORT — some tests are still in progress. The final report will be issued once all tests are validated.",
+  ],
+  dalam_proses: ["Dalam proses", "In progress"],
+  menggantikan: [
+    "Hasil akhir ini menggantikan hasil sementara tanggal",
+    "This final report supersedes the interim report dated",
+  ],
   no_laboratorium: ["No. Laboratorium", "Laboratory No."],
   cetak_ke: ["Cetak ke-", "Print no. "],
   nama_pasien: ["Nama pasien", "Patient name"],

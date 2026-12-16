@@ -18,6 +18,12 @@
       "type": "string",
       "title": "Token verifikasi"
     },
+    "jenis": {
+      "type": "string",
+      "enum": ["sementara", "akhir"],
+      "default": "akhir",
+      "title": "Jenis lembar: hasil sementara (sebagian) atau hasil akhir"
+    },
     "bahasa": {
       "type": "string",
       "title": "Bahasa lembar (id / en / dua)",

@@ -190,13 +190,16 @@ async function selaraskanStatusOrder(base44, me, order) {
     const cek = await bolehSelesaikan(svc, order.id);
     target = cek.ok ? "selesai" : "diperiksa";
   }
-  if (order.status === target) return target;
+  // Sebagian hasil sudah divalidasi (mis. kimia selesai, mikrobiologi masih berjalan):
+  // ditandai agar daftar kerja / serah hasil menampilkan "Sebagian selesai" & hasil sementara.
+  const sebagian = !semuaValid && hasil.some((h) => h.status === "divalidasi");
+  if (order.status === target && !!order.hasil_sebagian === sebagian) return target;
   await auditedWrite(base44, {
     tabel: "Order",
     aksi: "update",
     id: order.id,
     me,
-    data: { status: target },
+    data: { status: target, hasil_sebagian: sebagian },
     alur_spesimen: true,
   });
   return target;
@@ -390,7 +393,12 @@ export async function simpanHasil(base44, { order_id, hasil }) {
   return { jumlah };
 }
 
-/** Verifikasi seluruh hasil satu order (boleh oleh analis yang sama). */
+/**
+ * Verifikasi hasil yang sudah diisi (status diperiksa). Tidak menunggu seluruh pemeriksaan
+ * terisi: bagian yang selesai lebih dulu (mis. kimia) boleh diverifikasi sementara mikrobiologi
+ * masih berjalan. Bila pengaturan `verifikator_beda` aktif, pemeriksa tidak boleh memverifikasi
+ * hasilnya sendiri.
+ */
 export async function verifikasiHasil(base44, { order_id }) {
   const me = await base44.auth.me();
   if (!(me?.role === "admin" || me?.lab_role === "analis")) {
@@ -407,12 +415,23 @@ export async function verifikasiHasil(base44, { order_id }) {
       { limit: 300 }
     )
   );
-  const kurang = items.filter((it) => !hasil.some((h) => h.order_item_id === it.id));
-  if (kurang.length) {
-    throw new Error(`Masih ada ${kurang.length} pemeriksaan yang belum diisi hasilnya.`);
-  }
   const target = hasil.filter((h) => h.status === "diperiksa");
   if (!target.length) throw new Error("Tidak ada hasil yang menunggu verifikasi.");
+
+  const setting = daftar(
+    await svc.entities.Setting.filter(
+      { kunci: "laboratorium", is_deleted: { $ne: true } },
+      { limit: 1 }
+    )
+  )[0];
+  if (setting?.verifikator_beda) {
+    const sendiri = target.filter((h) => h.pemeriksa_email && h.pemeriksa_email === me.email);
+    if (sendiri.length) {
+      throw new Error(
+        `Verifikasi harus oleh ATLM lain (pengaturan aktif): ${sendiri.length} hasil diperiksa oleh Anda sendiri.`
+      );
+    }
+  }
 
   const now = new Date().toISOString();
   for (const h of target) {
