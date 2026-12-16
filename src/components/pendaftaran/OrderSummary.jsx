@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Loader2, Save } from "lucide-react";
+import { AlertTriangle, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { tanggalLahirUsia } from "@/lib/waktu";
@@ -11,7 +11,7 @@ import { jumlahLabel } from "@/lib/spesimen";
 import { lompatKeIsian } from "@/lib/lompat-isian";
 import { cn } from "@/lib/utils";
 
-const BIAYA_KOSONG = { total: 0, paket: [], satuan: { jumlah: 0, total: 0 } };
+const BIAYA_KOSONG = { total: 0, paket: [], satuan: { jumlah: 0, total: 0 }, tanpaTarif: [] };
 
 /** Ringkasan order sebelum disimpan. */
 export function OrderSummary({
@@ -210,6 +210,22 @@ export function OrderSummary({
           </div>
         )}
       </div>
+
+      {!bpjs && !konsul && biaya.tanpaTarif?.length ? (
+        <div
+          role="status"
+          className="flex gap-1.5 rounded border border-yellow-300 bg-yellow-50 px-2 py-1.5 text-[11px] text-yellow-900"
+        >
+          <AlertTriangle className="mt-[1px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <p>
+            <span className="font-semibold">
+              {biaya.tanpaTarif.length} tes belum punya tarif umum:
+            </span>{" "}
+            {biaya.tanpaTarif.join(", ")}. Total di atas belum termasuk tes ini. Atur tarifnya di
+            master pemeriksaan sebelum pasien membayar.
+          </p>
+        </div>
+      ) : null}
 
       {bpjs && !konsul ? (
         <div className="rounded border border-emerald-300 bg-emerald-50 px-2 py-1.5">

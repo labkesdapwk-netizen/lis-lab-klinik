@@ -36,6 +36,12 @@ export function AppShell({ children }) {
 
   return (
     <div className="min-h-screen bg-background">
+      <a
+        href="#isi"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"
+      >
+        Lewati ke isi halaman
+      </a>
       <PemberitahuanQris aktif={canKasir(user)} />
       <aside
         className={cn(
@@ -49,7 +55,13 @@ export function AppShell({ children }) {
       <div className={cn("transition-[padding] duration-150", ciut ? "lg:pl-16" : "lg:pl-60")}>
         <TopBar user={user} onOpenMenu={() => setMenuOpen(true)} />
         <AlarmKritis aktif={canAksesWorklist(user)} />
-        <main className="mx-auto w-full max-w-[1440px] px-3 py-4 md:px-6 md:py-5">{children}</main>
+        <main
+          id="isi"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[1440px] px-3 py-4 outline-none md:px-6 md:py-5"
+        >
+          {children}
+        </main>
       </div>
 
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>

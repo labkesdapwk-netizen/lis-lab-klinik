@@ -4,6 +4,7 @@ import { AlertCircle, Loader2, Search, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/common/Field";
 import { formatTanggal } from "@/lib/format";
+import { samarkanNomor } from "@/lib/nik-samar";
 import { KartuPasienLama } from "@/components/pendaftaran/KartuPasienLama";
 import { KartuStatusPeserta } from "@/components/pcare/KartuStatusPeserta";
 import { TabelBandingPcare } from "@/components/pcare/TabelBandingPcare";
@@ -356,7 +357,7 @@ export function CariPasienKunci({
                   <span className="block truncate text-[13.5px] font-semibold">{p.nama}</span>
                   <span className="tnum block text-[11.5px] text-muted-foreground">
                     {p.no_rm || "tanpa RM"} · {formatTanggal(p.tgl_lahir)} · {p.jenis_kelamin}
-                    {p.nik ? ` · NIK ${p.nik}` : ""}
+                    {p.nik ? ` · NIK ${samarkanNomor(p.nik)}` : ""}
                   </span>
                 </span>
                 <span className="shrink-0 text-[12px] font-semibold text-primary">Pilih</span>
@@ -417,7 +418,9 @@ export function CariPasienKunci({
         </p>
       ) : null}
 
-      {patient ? <KartuPasienLama patient={patient} kunjungan={kunjungan} onUlangi={onUlangi} /> : null}
+      {patient ? (
+        <KartuPasienLama patient={patient} kunjungan={kunjungan} onUlangi={onUlangi} />
+      ) : null}
 
       {isi && tampilKartu ? (
         <KartuStatusPeserta status={statusPcare} hasil={isi} dariCache={pcare?.dari_cache} />

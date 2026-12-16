@@ -554,10 +554,17 @@ function PendaftaranPage() {
     }));
     const tesSatuan = Object.values(selected).filter((t) => !dariPaket.has(t.kode));
     const totalSatuan = tesSatuan.reduce((n, t) => n + (Number(t.tarif) || 0), 0);
+    // Tes satuan bertarif 0 ikut terhitung Rp 0: tampilkan sebagai peringatan. Item fisik
+    // surat sehat memang bertarif 0 (dibayar lewat paketnya), jadi tidak ikut.
+    const tanpaTarif = tesSatuan
+      .filter((t) => !(Number(t.tarif) > 0))
+      .filter((t) => !(Array.isArray(t.dasar_surat) && t.dasar_surat.includes("sehat_jasmani")))
+      .map((t) => t.nama);
     return {
       total: daftarPaket.reduce((n, p) => n + p.tarif, 0) + totalSatuan,
       paket: daftarPaket,
       satuan: { jumlah: tesSatuan.length, total: totalSatuan },
+      tanpaTarif,
     };
   }, [paketDipilih, selected, dariPaket]);
 

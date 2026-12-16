@@ -87,7 +87,7 @@ export function PanelTerpilih({
                           type="button"
                           onClick={() => onHapusPaket(p)}
                           aria-label={`Hapus paket ${p.nama}`}
-                          className="rounded p-0.5 text-sky-800 hover:bg-sky-200"
+                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-sky-800 hover:bg-sky-200"
                         >
                           <X className="h-3 w-3" />
                         </button>
@@ -118,7 +118,7 @@ export function PanelTerpilih({
                       type="button"
                       onClick={() => onHapusTes(t)}
                       aria-label={`Hapus ${t.nama}`}
-                      className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
                     >
                       <X className="h-3 w-3" />
                     </button>
