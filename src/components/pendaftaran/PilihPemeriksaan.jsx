@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown, Info, Lock, Search } from "lucide-react";
+import { AlertTriangle, Info, Lock, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/common/Field";
 import { ChipPaket } from "@/components/pendaftaran/ChipPaket";
@@ -40,7 +40,6 @@ export function PilihPemeriksaan({
   onTogglePaket,
 }) {
   const [q, setQ] = useState("");
-  const [buka, setBuka] = useState(() => new Set());
   const [hanyaDijamin, setHanyaDijamin] = useState(false);
   const [sorot, setSorot] = useState(0);
 
@@ -198,12 +197,10 @@ export function PilihPemeriksaan({
     return map;
   }, [paketPerKode, petaTes]);
 
-  function toggleKategori(k) {
-    setBuka((lama) => {
-      const baru = new Set(lama);
-      if (baru.has(k)) baru.delete(k);
-      else baru.add(k);
-      return baru;
+  /** "Pilih Semua" satu kategori: centang semua yang belum, atau lepas semua bila sudah lengkap. */
+  function pilihSemua(daftar, centang) {
+    daftar.forEach((t) => {
+      if (terpilihSet.has(t.kode) !== centang) onToggleTest(t);
     });
   }
 
@@ -404,46 +401,56 @@ export function PilihPemeriksaan({
         </p>
       ) : null}
 
-      {/* 3. Kategori — tertutup bawaan, terbuka otomatis saat mencari */}
-      <div className="space-y-1.5">
-        {grup.map(([nama, daftar]) => {
-          const terbuka = !!kata || buka.has(nama);
-          const dipilih = jumlahKategori.get(nama) || 0;
-          const dariPaketNama = [...(paketPerKategori.get(nama) || [])];
-          return (
-            <div key={nama} className="rounded border border-border">
-              <button
-                type="button"
-                onClick={() => toggleKategori(nama)}
-                aria-expanded={terbuka}
-                className="flex w-full flex-wrap items-center gap-2 px-2.5 py-1.5 text-left hover:bg-muted/60"
-              >
-                <ChevronDown
-                  className={cn(
-                    "h-3.5 w-3.5 shrink-0 text-muted-foreground transition",
-                    !terbuka && "-rotate-90"
-                  )}
-                />
-                <span className="text-[12px] font-bold uppercase tracking-wide text-foreground">
-                  {nama}
-                </span>
-                <span className="text-[11px] text-muted-foreground">{daftar.length} tes</span>
-                {dipilih ? (
-                  <span className="tnum rounded bg-teal-600 px-1.5 text-[10px] font-semibold text-white">
-                    {dipilih} dipilih
-                  </span>
+      {/* 3. Semua kategori terbuka berkolom seperti formulir permintaan kertas (e-Labkesda). */}
+      {grup.length ? (
+        <div
+          className="rounded-lg border border-border bg-card px-4 py-3"
+          style={{ columnWidth: "230px", columnGap: "2rem" }}
+        >
+          {grup.map(([nama, daftar]) => {
+            const dipilih = jumlahKategori.get(nama) || 0;
+            const dariPaketNama = [...(paketPerKategori.get(nama) || [])];
+            const bisaUbah = daftar.filter((t) => !(paketPerKode.get(t.kode) || []).length);
+            const semua = bisaUbah.length > 0 && bisaUbah.every((t) => terpilihSet.has(t.kode));
+            const sebagian = !semua && bisaUbah.some((t) => terpilihSet.has(t.kode));
+            return (
+              <section key={nama} className="mb-4 break-inside-avoid">
+                <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <h4 className="text-[13px] font-bold uppercase tracking-wide text-foreground">
+                    {nama}
+                  </h4>
+                  <label className="inline-flex cursor-pointer items-center gap-1 text-[12px] italic text-muted-foreground hover:text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={semua}
+                      ref={(el) => {
+                        if (el) el.indeterminate = sebagian;
+                      }}
+                      disabled={!bisaUbah.length}
+                      onChange={() => pilihSemua(bisaUbah, !semua)}
+                      className="h-3.5 w-3.5 accent-teal-600"
+                    />
+                    Pilih Semua
+                  </label>
+                  {dipilih ? (
+                    <span className="tnum rounded bg-teal-600 px-1.5 text-[10px] font-semibold text-white">
+                      {dipilih}
+                    </span>
+                  ) : null}
+                </div>
+                {dariPaketNama.length ? (
+                  <p className="mb-1 flex flex-wrap gap-1">
+                    {dariPaketNama.map((n) => (
+                      <span
+                        key={n}
+                        className="rounded bg-sky-100 px-1.5 text-[10px] font-semibold text-sky-800"
+                      >
+                        Paket: {n}
+                      </span>
+                    ))}
+                  </p>
                 ) : null}
-                {dariPaketNama.map((n) => (
-                  <span
-                    key={n}
-                    className="rounded bg-sky-100 px-1.5 text-[10px] font-semibold text-sky-800"
-                  >
-                    Paket: {n}
-                  </span>
-                ))}
-              </button>
-              {terbuka ? (
-                <div className="grid grid-cols-2 gap-1.5 border-t border-border p-2 sm:grid-cols-3 2xl:grid-cols-4">
+                <ul>
                   {daftar.map((t) => {
                     const aktif = terpilihSet.has(t.kode);
                     const asalPaket = paketPerKode.get(t.kode) || [];
@@ -454,59 +461,66 @@ export function PilihPemeriksaan({
                     const tidakDijamin = bpjs && !t.dijamin_bpjs;
                     const disorot = kata && indeks.get(t.kode) === sorot;
                     return (
-                      <label
-                        key={t.kode}
-                        title={
-                          terkunci
-                            ? `Termasuk paket ${asalPaket.map((p) => p.nama).join(", ")} — lepas paketnya untuk mengubah`
-                            : `${t.kode} · ${t.jenis_spesimen || "spesimen —"} · Rp ${rupiah(
-                                bpjs ? t.tarif_bpjs : t.tarif
-                              )}`
-                        }
-                        className={cn(
-                          "flex items-center gap-1.5 rounded border px-1.5 py-1 transition",
-                          terkunci ? "cursor-not-allowed" : "cursor-pointer",
-                          aktif
-                            ? "border-teal-300 bg-accent"
-                            : "border-border bg-card hover:bg-muted/60",
-                          tidakDijamin && !aktif && "opacity-60",
-                          disorot && "ring-2 ring-teal-500/60"
-                        )}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={aktif}
-                          disabled={terkunci}
-                          onChange={() => pilihTes(t)}
-                          className="h-3.5 w-3.5 shrink-0 accent-teal-600"
-                        />
-                        <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground">
-                          {t.nama}
-                        </span>
-                        {terkunci ? (
-                          <Lock className="h-3 w-3 shrink-0 text-sky-700" aria-label="Dari paket" />
-                        ) : null}
-                        {tidakDijamin ? (
-                          <Info
-                            title="Tidak dijamin BPJS non kapitasi"
-                            className="h-3 w-3 shrink-0 text-muted-foreground"
+                      <li key={t.kode}>
+                        <label
+                          title={
+                            terkunci
+                              ? `Termasuk paket ${asalPaket.map((p) => p.nama).join(", ")} — lepas paketnya untuk mengubah`
+                              : `${t.kode} · ${t.jenis_spesimen || "spesimen —"} · Rp ${rupiah(
+                                  bpjs ? t.tarif_bpjs : t.tarif
+                                )}`
+                          }
+                          className={cn(
+                            "flex items-start gap-2 rounded px-1 py-[3px] transition",
+                            terkunci ? "cursor-not-allowed" : "cursor-pointer hover:bg-muted/70",
+                            aktif && "bg-accent",
+                            tidakDijamin && !aktif && "opacity-60",
+                            disorot && "ring-2 ring-teal-500/60"
+                          )}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={aktif}
+                            disabled={terkunci}
+                            onChange={() => pilihTes(t)}
+                            className="mt-[3px] h-3.5 w-3.5 shrink-0 accent-teal-600"
                           />
-                        ) : null}
-                        {kritis.length ? (
-                          <AlertTriangle
-                            title={kritis.map((p) => p.pesan).join(" · ")}
-                            className="h-3.5 w-3.5 shrink-0 text-yellow-500"
-                          />
-                        ) : null}
-                      </label>
+                          <span
+                            className={cn(
+                              "min-w-0 flex-1 text-[13px] leading-snug text-foreground",
+                              aktif && "font-semibold"
+                            )}
+                          >
+                            {t.nama}
+                          </span>
+                          {terkunci ? (
+                            <Lock
+                              className="mt-[3px] h-3 w-3 shrink-0 text-sky-700"
+                              aria-label="Dari paket"
+                            />
+                          ) : null}
+                          {tidakDijamin ? (
+                            <Info
+                              title="Tidak dijamin BPJS non kapitasi"
+                              className="mt-[3px] h-3 w-3 shrink-0 text-muted-foreground"
+                            />
+                          ) : null}
+                          {kritis.length ? (
+                            <AlertTriangle
+                              title={kritis.map((p) => p.pesan).join(" · ")}
+                              className="mt-[2px] h-3.5 w-3.5 shrink-0 text-yellow-500"
+                            />
+                          ) : null}
+                        </label>
+                      </li>
                     );
                   })}
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }
