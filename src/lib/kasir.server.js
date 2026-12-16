@@ -694,9 +694,16 @@ export async function daftarQrisMasuk(base44, { tanggal }) {
     dipakai: !!q.dipakai_payment_id,
   }));
   const st = globalThis.__lisQrisStatus || { aktif: false };
+  const setting = daftar(
+    await svc.entities.Setting.filter(
+      { kunci: "laboratorium", is_deleted: { $ne: true } },
+      { limit: 1 }
+    )
+  )[0];
   return {
     tanggal: tgl,
     items,
+    kalimat: String(setting?.kalimat_qris || ""),
     pembaca: {
       aktif: !!st.aktif,
       terhubung: !!st.terhubung,
@@ -941,4 +948,28 @@ export async function ubahTagihanInstansi(base44, data) {
       no_referensi: data.status === "lunas" ? String(data.no_referensi || "").trim() : undefined,
     },
   });
+}
+
+/** Kalimat suara "soundbox" QRIS (berlaku untuk semua komputer kasir). Kosong = kalimat bawaan. */
+export async function simpanKalimatQris(base44, { kalimat }) {
+  const me = await perluAdmin(base44);
+  const svc = base44.asServiceRole;
+  const teks = String(kalimat || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 200);
+  const setting = daftar(
+    await svc.entities.Setting.filter(
+      { kunci: "laboratorium", is_deleted: { $ne: true } },
+      { limit: 1 }
+    )
+  )[0];
+  await auditedWrite(base44, {
+    tabel: "Setting",
+    aksi: setting ? "update" : "create",
+    id: setting?.id,
+    me,
+    data: setting ? { kalimat_qris: teks } : { kunci: "laboratorium", kalimat_qris: teks },
+  });
+  return { kalimat: teks };
 }

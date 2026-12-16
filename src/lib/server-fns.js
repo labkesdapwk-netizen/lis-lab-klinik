@@ -101,6 +101,7 @@ import {
   verifikasiKwitansi,
   muatKasir,
   daftarQrisMasuk,
+  simpanKalimatQris,
   rekapKas,
   setujuiPembatalan,
   simpanAlasanPembebasan,
@@ -1594,6 +1595,11 @@ export const daftarQrisMasukFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ tanggal: z.string().max(10).optional() }))
   .handler(async ({ data, context }) => daftarQrisMasuk(context.getBase44(), data));
+
+export const simpanKalimatQrisFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ kalimat: z.string().max(300) }))
+  .handler(async ({ data, context }) => simpanKalimatQris(context.getBase44(), data));
 
 export const simpanPembayaranFn = createServerFn({ method: "POST" })
   .middleware([requireUser])

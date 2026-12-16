@@ -45,10 +45,17 @@ function pemutar() {
   return pengumum;
 }
 
-export const kalimatQris = (nominal) => `Pembayaran QRIS diterima, ${terbilang(nominal)}.`;
+export const KALIMAT_QRIS_BAWAAN = "Pembayaran QRIS diterima, {nominal}.";
 
-export function tesSuaraQris() {
-  return pemutar()?.umumkanTeks(kalimatQris(55000));
+/** Kalimat yang diucapkan; `{nominal}` diganti nominal terbilang. Tanpa penanda → nominal di akhir. */
+export function kalimatQris(nominal, template) {
+  const pola = String(template || "").trim() || KALIMAT_QRIS_BAWAAN;
+  const angka = terbilang(nominal);
+  return pola.includes("{nominal}") ? pola.split("{nominal}").join(angka) : `${pola} ${angka}.`;
+}
+
+export function tesSuaraQris(template, nominal = 55000) {
+  return pemutar()?.umumkanTeks(kalimatQris(nominal, template));
 }
 
 function KartuQris({ q }) {
@@ -80,7 +87,7 @@ function KartuQris({ q }) {
  * Dipasang di AppShell untuk kasir, jadi berbunyi di halaman mana pun selama tab terbuka.
  */
 export function PemberitahuanQris({ aktif }) {
-  const { items, siap } = useQrisMasuk(aktif);
+  const { items, siap, kalimat } = useQrisMasuk(aktif);
   const terlihat = useRef(null);
   const suara = useSuaraQris();
 
@@ -108,9 +115,9 @@ export function PemberitahuanQris({ aktif }) {
       terlihat.current.add(q.id);
       if (q.dipakai) continue;
       toast.custom(() => <KartuQris q={q} />, { duration: 20000 });
-      if (suara) pemutar()?.umumkanTeks(kalimatQris(q.nominal));
+      if (suara) pemutar()?.umumkanTeks(kalimatQris(q.nominal, kalimat));
     }
-  }, [aktif, siap, items, suara]);
+  }, [aktif, siap, items, suara, kalimat]);
 
   return null;
 }
