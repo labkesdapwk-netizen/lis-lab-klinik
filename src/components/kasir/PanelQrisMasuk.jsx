@@ -1,11 +1,102 @@
+import { useState } from "react";
 import { QrCode, Volume2, VolumeX } from "lucide-react";
+import { toast } from "sonner";
 import { Panel } from "@/components/common/Panel";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { rupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { useQrisMasuk } from "@/lib/useQrisMasuk";
-import { setSuaraQris, tesSuaraQris, useSuaraQris } from "@/components/kasir/PemberitahuanQris";
+import { Input } from "@/components/ui/input";
+import { segarkanQris, useQrisMasuk } from "@/lib/useQrisMasuk";
+import { simpanKalimatQrisFn } from "@/lib/server-fns";
+import {
+  KALIMAT_QRIS_BAWAAN,
+  kalimatQris,
+  setSuaraQris,
+  tesSuaraQris,
+  useSuaraQris,
+} from "@/components/kasir/PemberitahuanQris";
+
+/** Admin: atur kalimat yang diucapkan saat QRIS masuk (berlaku di semua komputer kasir). */
+function AturKalimat({ kalimat }) {
+  const [buka, setBuka] = useState(false);
+  const [teks, setTeks] = useState("");
+  const [sibuk, setSibuk] = useState(false);
+
+  const mulai = () => {
+    setTeks(kalimat || KALIMAT_QRIS_BAWAAN);
+    setBuka(true);
+  };
+
+  const simpan = async () => {
+    setSibuk(true);
+    try {
+      const pakai = teks.trim() === KALIMAT_QRIS_BAWAAN ? "" : teks;
+      await simpanKalimatQrisFn({ data: { kalimat: pakai } });
+      await segarkanQris();
+      toast.success("Kalimat suara QRIS disimpan.");
+      setBuka(false);
+    } catch (e) {
+      toast.error(e?.message || "Gagal menyimpan kalimat.");
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  if (!buka) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+        <span>
+          Kalimat suara: <q className="text-foreground">{kalimatQris(55000, kalimat)}</q>
+        </span>
+        <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={mulai}>
+          Ubah kalimat
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
+      <label className="block text-[12px] font-medium" htmlFor="kalimat-qris">
+        Kalimat suara saat QRIS masuk
+      </label>
+      <Input
+        id="kalimat-qris"
+        value={teks}
+        maxLength={200}
+        onChange={(e) => setTeks(e.target.value)}
+        placeholder={KALIMAT_QRIS_BAWAAN}
+      />
+      <p className="text-[11px] text-muted-foreground">
+        Tulis <code className="rounded bg-muted px-1">{"{nominal}"}</code> di tempat nominal
+        diucapkan, mis. “Terima kasih, QRIS sebesar {"{nominal}"} sudah masuk.” Contoh:{" "}
+        <q>{kalimatQris(55000, teks)}</q>
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        <Button type="button" size="sm" variant="outline" onClick={() => tesSuaraQris(teks)}>
+          Dengarkan
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => setTeks(KALIMAT_QRIS_BAWAAN)}
+        >
+          Kembalikan bawaan
+        </Button>
+        <span className="ml-auto flex gap-1.5">
+          <Button type="button" size="sm" variant="ghost" onClick={() => setBuka(false)}>
+            Batal
+          </Button>
+          <Button type="button" size="sm" onClick={simpan} disabled={sibuk || !teks.trim()}>
+            {sibuk ? "Menyimpan…" : "Simpan"}
+          </Button>
+        </span>
+      </div>
+    </div>
+  );
+}
 
 const jamDari = (iso) =>
   iso
@@ -54,7 +145,7 @@ function StatusPembaca({ pembaca, admin }) {
 
 /** Daftar QRIS masuk hari ini (dari email bank) + pengaturan suara "soundbox". */
 export function PanelQrisMasuk({ admin = false }) {
-  const { items, pembaca, siap } = useQrisMasuk(true);
+  const { items, pembaca, siap, kalimat } = useQrisMasuk(true);
   const suara = useSuaraQris();
   const belum = items.filter((q) => !q.dipakai);
 
@@ -74,7 +165,7 @@ export function PanelQrisMasuk({ admin = false }) {
             {suara ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
             {suara ? "Suara aktif" : "Suara mati"}
           </Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => tesSuaraQris()}>
+          <Button type="button" size="sm" variant="outline" onClick={() => tesSuaraQris(kalimat)}>
             Tes suara
           </Button>
         </div>
@@ -82,6 +173,7 @@ export function PanelQrisMasuk({ admin = false }) {
     >
       <div className="space-y-3">
         {siap ? <StatusPembaca pembaca={pembaca} admin={admin} /> : null}
+        {siap && admin ? <AturKalimat kalimat={kalimat} /> : null}
         {!items.length ? (
           <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
             <QrCode className="h-4 w-4" />

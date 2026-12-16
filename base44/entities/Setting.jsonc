@@ -38,6 +38,10 @@
       "type": "string",
       "title": "Logo (file_uri)"
     },
+    "kalimat_qris": {
+      "type": "string",
+      "title": "Kalimat suara saat QRIS masuk ({nominal} = nominal terbilang)"
+    },
     "verifikator_beda": {
       "type": "boolean",
       "default": false,
