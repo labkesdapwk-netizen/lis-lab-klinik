@@ -1,5 +1,15 @@
 import { useMemo, useRef, useState } from "react";
-import { Loader2, Paperclip, Save } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Banknote,
+  Building2,
+  CheckCircle2,
+  Gift,
+  Loader2,
+  Paperclip,
+  QrCode,
+  Wallet,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/common/Field";
@@ -31,26 +41,49 @@ function keAngka(teks) {
   return Number.isFinite(n) ? n : 0;
 }
 
-function Pilihan({ opsi, nilai, onPilih, label }) {
+const IKON = {
+  bayar_langsung: Wallet,
+  dibebaskan: Gift,
+  tagihan_instansi: Building2,
+  tunai: Banknote,
+  qris: QrCode,
+  transfer: ArrowLeftRight,
+};
+
+/** "Dibebaskan / gratis" → "Dibebaskan / Gratis" (judul tombol). */
+const judulKapital = (t) =>
+  String(t).replace(/(^|[\s/])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+
+/** Pilihan berupa ubin berikon; `tegak` = ikon di atas label. */
+function Pilihan({ opsi, nilai, onPilih, label, tegak = false }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
-      {opsi.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          aria-checked={nilai === o.value}
-          onClick={() => onPilih(o.value)}
-          className={cn(
-            "rounded border px-2.5 py-1.5 text-[12px] font-semibold transition-colors",
-            nilai === o.value
-              ? "border-primary bg-primary/10 text-primary"
-              : "border-border bg-white hover:bg-muted"
-          )}
-        >
-          {o.label}
-        </button>
-      ))}
+    <div role="radiogroup" aria-label={label} className="grid grid-cols-3 gap-2">
+      {opsi.map((o) => {
+        const Ikon = IKON[o.value];
+        const aktif = nilai === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={aktif}
+            onClick={() => onPilih(o.value)}
+            className={cn(
+              "relative flex items-center justify-center gap-2 rounded-lg border px-2 text-[13px] font-semibold transition-colors",
+              tegak ? "min-h-[68px] flex-col py-2" : "h-11",
+              aktif
+                ? "border-primary bg-sky-50 text-primary ring-1 ring-primary"
+                : "border-border bg-white text-foreground hover:bg-muted"
+            )}
+          >
+            {Ikon ? <Ikon className={tegak ? "h-6 w-6" : "h-5 w-5"} /> : null}
+            <span className="leading-tight">{judulKapital(o.label)}</span>
+            {aktif ? (
+              <CheckCircle2 className="absolute right-1.5 top-1.5 h-4 w-4 fill-primary text-white" />
+            ) : null}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -163,47 +196,66 @@ export function FormBayar({ data, busy, onSimpan, kasirNama = "" }) {
   const ringkasMetode = langsung ? labelMetode(metode) : labelJenis(jenis);
 
   return (
-    <form className="space-y-3" onSubmit={minta}>
-      <div className="flex items-end justify-between gap-3 rounded border border-border bg-muted/40 px-3 py-2">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-            Total tagihan
+    <form className="space-y-4" onSubmit={minta}>
+      <div className="relative flex items-center gap-4 overflow-hidden rounded-xl bg-gradient-to-r from-[#0b4f8a] via-[#0f6cbd] to-[#1d8fe0] px-5 py-4 text-white">
+        <Wallet className="h-10 w-10 shrink-0 text-white/90" strokeWidth={1.6} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-bold uppercase tracking-wide text-white/90">
+            Total Tagihan
           </p>
-          <p className="tnum text-[26px] font-bold leading-tight">Rp {rupiah(total)}</p>
+          <p className="tnum text-[34px] font-bold leading-tight">Rp {rupiah(total)}</p>
         </div>
         {kasirNama ? (
-          <p className="text-right text-[11px] text-muted-foreground">
+          <p className="relative text-right text-[11px] text-white/80">
             Kasir bertugas
-            <span className="block font-semibold text-foreground">{kasirNama}</span>
+            <span className="block font-semibold text-white">{kasirNama}</span>
           </p>
         ) : null}
       </div>
 
-      <Field label="Jenis pembayaran" required>
-        <Pilihan opsi={JENIS_BAYAR} nilai={jenis} onPilih={setJenis} label="Jenis pembayaran" />
-      </Field>
+      <div>
+        <p className="mb-1.5 text-[14px] font-bold text-foreground">
+          Jenis Pembayaran<span className="ml-0.5 text-red-600">*</span>
+        </p>
+        <Pilihan
+          opsi={JENIS_BAYAR}
+          nilai={jenis}
+          onPilih={setJenis}
+          label="Jenis pembayaran"
+          tegak
+        />
+      </div>
 
       {langsung ? (
-        <Field label="Metode" required>
+        <div>
+          <p className="mb-1.5 text-[14px] font-bold text-foreground">
+            Metode Pembayaran<span className="ml-0.5 text-red-600">*</span>
+          </p>
           <Pilihan opsi={METODE_BAYAR} nilai={metode} onPilih={setMetode} label="Metode" />
-        </Field>
+        </div>
       ) : null}
 
       {tunai ? (
         <div className="space-y-2">
-          <Field label="Uang diterima (Rp)" required>
-            <Input
-              ref={uangRef}
-              autoFocus
-              inputMode="numeric"
-              className="tnum h-11 text-[18px] font-semibold"
-              value={diterimaTeks}
-              onChange={(e) => ubahUang(e.target.value)}
-              placeholder="0"
-              aria-describedby="status-uang"
-            />
-          </Field>
-          <div className="flex flex-wrap gap-1.5">
+          <label className="block">
+            <span className="mb-1.5 block text-[14px] font-bold text-foreground">
+              Uang Diterima (Rp)<span className="ml-0.5 text-red-600">*</span>
+            </span>
+            <span className="flex h-12 items-center rounded-lg border border-input bg-white focus-within:ring-2 focus-within:ring-primary/40">
+              <Banknote className="ml-3 h-5 w-5 shrink-0 text-muted-foreground" />
+              <input
+                ref={uangRef}
+                autoFocus
+                inputMode="numeric"
+                className="tnum h-full min-w-0 flex-1 bg-transparent px-3 text-[20px] font-semibold text-foreground placeholder:text-slate-400 focus:outline-none"
+                value={diterimaTeks}
+                onChange={(e) => ubahUang(e.target.value)}
+                placeholder="0"
+                aria-describedby="status-uang"
+              />
+            </span>
+          </label>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {cepat.map((n) => (
               <button
                 key={n}
@@ -212,9 +264,14 @@ export function FormBayar({ data, busy, onSimpan, kasirNama = "" }) {
                   ubahUang(String(n));
                   uangRef.current?.focus();
                 }}
-                className="tnum rounded border border-border bg-white px-2.5 py-1.5 text-[12px] font-semibold hover:bg-muted"
+                className={cn(
+                  "tnum h-10 rounded-lg border text-[13px] font-semibold transition-colors",
+                  diterima === n
+                    ? "border-primary bg-primary text-white"
+                    : "border-border bg-white hover:bg-muted"
+                )}
               >
-                {n === total ? "Uang pas" : rupiah(n)}
+                {n === total ? "Uang Pas" : `Rp ${rupiah(n)}`}
               </button>
             ))}
           </div>
@@ -222,20 +279,24 @@ export function FormBayar({ data, busy, onSimpan, kasirNama = "" }) {
             id="status-uang"
             aria-live="polite"
             className={cn(
-              "rounded border px-3 py-2",
+              "flex items-center gap-3 rounded-xl px-4 py-3",
               !diterima
-                ? "border-border bg-muted/50 text-muted-foreground"
+                ? "bg-muted/60 text-muted-foreground"
                 : selisih < 0
-                  ? "border-red-300 bg-red-50 text-red-700"
-                  : "border-emerald-300 bg-emerald-50 text-emerald-800"
+                  ? "bg-red-50 text-red-700"
+                  : "bg-emerald-50 text-emerald-800"
             )}
           >
             {!diterima ? (
               <p className="text-[13px]">Masukkan uang diterima atau pilih nominal cepat.</p>
-            ) : selisih < 0 ? (
-              <p className="tnum text-[18px] font-bold">Kurang Rp {rupiah(-selisih)}</p>
             ) : (
-              <p className="tnum text-[22px] font-bold">Kembalian Rp {rupiah(selisih)}</p>
+              <>
+                <Wallet className="h-7 w-7 shrink-0" />
+                <span className="flex-1 text-[16px] font-bold">
+                  {selisih < 0 ? "Kurang" : "Kembalian"}
+                </span>
+                <span className="tnum text-[26px] font-bold">Rp {rupiah(Math.abs(selisih))}</span>
+              </>
             )}
           </div>
         </div>
@@ -339,11 +400,20 @@ export function FormBayar({ data, busy, onSimpan, kasirNama = "" }) {
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-3">
         {kurang ? <span className="text-[12px] font-medium text-red-700">{kurang}</span> : null}
-        <Button type="submit" disabled={busy || unggah || !!kurang} title="Enter = simpan">
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-          Simpan pembayaran
+        <Button
+          type="submit"
+          className="h-12 min-w-[240px] gap-2 text-[15px] font-bold"
+          disabled={busy || unggah || !!kurang}
+          title="Enter = simpan"
+        >
+          {busy ? (
+            <Loader2 className="h-5 w-5 animate-spin" />
+          ) : (
+            <CheckCircle2 className="h-5 w-5" />
+          )}
+          Simpan Pembayaran
         </Button>
       </div>
 
