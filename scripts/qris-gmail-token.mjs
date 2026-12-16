@@ -2,7 +2,7 @@
 // Jalankan SEKALI di VPS:
 //   cd /opt/lis && sudo docker compose exec app node scripts/qris-gmail-token.mjs
 // Syarat: QRIS_GMAIL_CLIENT_ID & QRIS_GMAIL_CLIENT_SECRET sudah diisi di .env lalu
-// `sudo docker compose up -d` (agar terbaca di container). Client OAuth bertipe "Desktop app".
+// `sudo docker compose up -d --force-recreate app` (agar terbaca di container). Client OAuth bertipe "Desktop app".
 import readline from "node:readline/promises";
 
 const clientId = String(process.env.QRIS_GMAIL_CLIENT_ID || "").trim();
@@ -10,7 +10,7 @@ const clientSecret = String(process.env.QRIS_GMAIL_CLIENT_SECRET || "").trim();
 if (!clientId || !clientSecret) {
   console.error(
     "QRIS_GMAIL_CLIENT_ID / QRIS_GMAIL_CLIENT_SECRET belum terbaca.\n" +
-      "Isi di /opt/lis/.env, jalankan `sudo docker compose up -d`, lalu ulangi."
+      "Isi di /opt/lis/.env, jalankan `sudo docker compose up -d --force-recreate app`, lalu ulangi."
   );
   process.exit(1);
 }
@@ -84,5 +84,6 @@ Berhasil. Tambahkan baris berikut ke /opt/lis/.env (JANGAN dibagikan ke siapa pu
 
 QRIS_GMAIL_REFRESH_TOKEN=${data.refresh_token}
 
-Lalu jalankan:  cd /opt/lis && sudo docker compose up -d
+Simpan dengan: sudo nano /opt/lis/.env   (jangan ditempel ke chat/WA/email)
+Lalu jalankan:  cd /opt/lis && sudo docker compose up -d --force-recreate app
 `);
