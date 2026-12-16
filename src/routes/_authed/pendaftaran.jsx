@@ -9,6 +9,7 @@ import { FormPasienBaru } from "@/components/pendaftaran/FormPasienBaru";
 import { DataKlinisForm } from "@/components/pendaftaran/DataKlinisForm";
 import { SumberPermintaanField } from "@/components/pendaftaran/SumberPermintaanField";
 import { PilihPemeriksaan } from "@/components/pendaftaran/PilihPemeriksaan";
+import { StripPasien } from "@/components/pendaftaran/StripPasien";
 import { PanelTerpilih } from "@/components/pendaftaran/PanelTerpilih";
 import { OrderSummary } from "@/components/pendaftaran/OrderSummary";
 import { PenjaminBpjsField } from "@/components/pendaftaran/PenjaminBpjsField";
@@ -163,6 +164,7 @@ function PendaftaranPage() {
   const [selected, setSelected] = useState({});
   const [paketDipilih, setPaketDipilih] = useState({});
   const [sheetPasien, setSheetPasien] = useState(false);
+  const [ubahPasien, setUbahPasien] = useState(false);
   const [saving, setSaving] = useState(false);
   const [riwayatBpjs, setRiwayatBpjs] = useState([]);
   const [kunjunganPasien, setKunjunganPasien] = useState([]);
@@ -1039,6 +1041,14 @@ function PendaftaranPage() {
                 description="Centang paket atau pemeriksaan seperti formulir permintaan kertas — pencarian tetap tersedia"
               >
                 <div className="space-y-3">
+                  <StripPasien
+                    patient={patient}
+                    penjamin={form.penjamin}
+                    onUbah={() => {
+                      setUbahPasien(true);
+                      setSheetPasien(true);
+                    }}
+                  />
                   <PilihPemeriksaan
                     tests={tests}
                     paket={paketMaster}
@@ -1133,8 +1143,11 @@ function PendaftaranPage() {
 
       <PatientSheet
         open={sheetPasien}
-        onOpenChange={setSheetPasien}
-        patient={null}
+        onOpenChange={(v) => {
+          setSheetPasien(v);
+          if (!v) setUbahPasien(false);
+        }}
+        patient={ubahPasien ? patient : null}
         onSaved={(rec) => {
           if (rec?.id) {
             setPatient(rec);
