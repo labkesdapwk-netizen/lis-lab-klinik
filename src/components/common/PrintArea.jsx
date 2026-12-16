@@ -1,8 +1,13 @@
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * Area cetak: hanya isinya yang tampil di dialog cetak.
  * `page` diisi ukuran kertas, misal "50mm 25mm" atau "A4".
+ *
+ * Isi dipasang langsung di <body> (portal) dan seluruh elemen lain di-`display: none`
+ * saat mencetak. Dulu elemen lain hanya `visibility: hidden` sehingga tetap memakan
+ * tempat: halaman yang panjang ikut tercetak sebagai belasan halaman/label kosong.
  */
 export function PrintArea({ aktif, onSelesai, page = "A4", children }) {
   const selesaiRef = useRef(onSelesai);
@@ -19,17 +24,19 @@ export function PrintArea({ aktif, onSelesai, page = "A4", children }) {
     };
   }, [aktif]);
 
-  if (!aktif) return null;
+  if (!aktif || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div className="print-root">
-      <style>{`@media print {
-  body * { visibility: hidden !important; }
-  .print-root, .print-root * { visibility: visible !important; }
-  .print-root { position: absolute; left: 0; top: 0; width: 100%; background: #fff; }
+      <style>{`@media screen { .print-root { display: none; } }
+@media print {
+  html, body { height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff !important; }
+  body > *:not(.print-root) { display: none !important; }
+  .print-root { display: block !important; position: static !important; width: 100%; background: #fff; }
   @page { size: ${page}; margin: ${page === "A4" ? "12mm" : "0"}; }
 }`}</style>
       {children}
-    </div>
+    </div>,
+    document.body
   );
 }
