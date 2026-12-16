@@ -22,7 +22,7 @@ function StatusPembaca({ pembaca, admin }) {
       <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">
         Pembaca email QRIS belum diaktifkan.{" "}
         {admin
-          ? "Isi QRIS_GMAIL_USER dan QRIS_GMAIL_APP_PASSWORD di file .env di VPS, lalu jalankan update."
+          ? "Isi QRIS_GMAIL_USER dan QRIS_GMAIL_APP_PASSWORD (IMAP) atau token Gmail API (QRIS_GMAIL_CLIENT_ID/SECRET/REFRESH_TOKEN) di file .env di VPS, lalu jalankan update."
           : "Hubungi admin."}
       </p>
     );
