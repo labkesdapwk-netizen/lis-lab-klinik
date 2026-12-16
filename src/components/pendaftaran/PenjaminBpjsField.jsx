@@ -148,7 +148,7 @@ export function PenjaminBpjsField({
         </div>
       ) : (
         <p className="text-[12px] text-muted-foreground">
-          Pasien membayar sendiri — tarif yang dipakai adalah tarif umum.
+          Pasien membayar sendiri dengan tarif umum.
         </p>
       )}
     </div>

@@ -5,6 +5,9 @@ import { rupiah } from "@/lib/format";
 import { jumlahLabel } from "@/lib/spesimen";
 import { cn } from "@/lib/utils";
 
+/** Item fisik surat sehat memang bertarif 0 (dibayar lewat paketnya). */
+const itemSks = (t) => Array.isArray(t?.dasar_surat) && t.dasar_surat.includes("sehat_jasmani");
+
 /** Daftar pemeriksaan terpilih: kolom kanan (desktop) / bar bawah (layar sempit). */
 export function PanelTerpilih({
   tes = [],
@@ -111,9 +114,15 @@ export function PanelTerpilih({
                 {satuan.map((t) => (
                   <li key={t.kode} className="flex items-center gap-1">
                     <span className="min-w-0 flex-1 truncate text-[11px]">{t.nama}</span>
-                    <span className="tnum shrink-0 text-[10px] text-muted-foreground">
-                      Rp {rupiah(penjamin === "bpjs" ? t.tarif_bpjs : t.tarif)}
-                    </span>
+                    {penjamin !== "bpjs" && !(Number(t.tarif) > 0) && !itemSks(t) ? (
+                      <span className="shrink-0 text-[10px] font-medium text-amber-700">
+                        Belum bertarif
+                      </span>
+                    ) : (
+                      <span className="tnum shrink-0 text-[10px] text-muted-foreground">
+                        Rp {rupiah(penjamin === "bpjs" ? t.tarif_bpjs : t.tarif)}
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => onHapusTes(t)}
@@ -182,6 +191,11 @@ export function PanelTerpilih({
               ) : null}
               {tes.length} tes · {jumlahLabel(spesimen.map(([sp]) => sp))} label
             </p>
+            {kurangJumlah ? (
+              <p className="text-[11px] font-medium text-amber-700">
+                {kurangJumlah} isian belum lengkap
+              </p>
+            ) : null}
             <p className="tnum text-[11px] text-muted-foreground">
               Rp {rupiah(total)}
               {penjamin === "fktp_mitra" && cakupan
@@ -219,7 +233,7 @@ export function PanelTerpilih({
               }
             >
               {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
-              Simpan{kurangJumlah ? ` (${kurangJumlah})` : ""}
+              Simpan
             </Button>
           ) : null}
         </div>

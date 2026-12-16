@@ -2,9 +2,9 @@ import { SUMBER_PERMINTAAN } from "@/lib/konsul";
 import { cn } from "@/lib/utils";
 
 const JUDUL = {
-  pengantar_luar: "Ya — ada surat pengantar",
-  konsul_dokter_jaga: "Tidak — konsultasi dokter",
-  aps: "Tidak — atas permintaan sendiri (APS)",
+  pengantar_luar: "Ya, ada surat pengantar",
+  konsul_dokter_jaga: "Tidak, konsultasi dokter",
+  aps: "Tidak, atas permintaan sendiri (APS)",
 };
 
 /** Pertanyaan wajib sumber permintaan order. */
@@ -41,9 +41,7 @@ export function SumberPermintaanField({ value, onChange }) {
         })}
       </div>
       <p className="mt-1 text-[11px] text-muted-foreground">
-        Tanpa surat pengantar: pilih Konsultasi dokter (pemeriksaan ditentukan dokter), atau APS
-        bila pasien sendiri yang meminta pemeriksaan — hasil dicetak dengan catatan agar
-        dikonsultasikan ke dokter.
+        Hasil APS dicetak dengan catatan agar dikonsultasikan ke dokter.
       </p>
     </div>
   );
