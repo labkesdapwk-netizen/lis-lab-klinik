@@ -1,14 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Info, Lock, Search } from "lucide-react";
+import { AlertTriangle, Info, LayoutGrid, List, Lock, Search, Star } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/common/Field";
 import { ChipPaket } from "@/components/pendaftaran/ChipPaket";
 import { kelompokkanPaket, namaDasarPaket } from "@/lib/paket-grup";
 import { rupiah } from "@/lib/format";
+import { ikonBagian } from "@/lib/ikon-bagian";
 import { cn } from "@/lib/utils";
 
 const LAINNYA = "Lainnya";
+const GRID_KARTU = "grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(150px,1fr))]";
 const ID_CARI = "cari-pemeriksaan";
+const KUNCI_TAMPILAN = "lis.pilih_pemeriksaan.tampilan";
+
+function tampilanAwal() {
+  try {
+    return localStorage.getItem(KUNCI_TAMPILAN) === "formulir" ? "formulir" : "kategori";
+  } catch {
+    return "kategori";
+  }
+}
 
 /** Cadangan chip "Sering dipilih" bila riwayat order belum tersedia. */
 const CADANGAN_SERING = ["GDS", "GDP", "Kolesterol Total", "Asam Urat", "HbA1c", "Hemoglobin"];
@@ -42,6 +53,20 @@ export function PilihPemeriksaan({
   const [q, setQ] = useState("");
   const [hanyaDijamin, setHanyaDijamin] = useState(false);
   const [sorot, setSorot] = useState(0);
+  const [tampilan, setTampilanState] = useState("kategori");
+  const [katAktif, setKatAktif] = useState("");
+  const kartu = tampilan === "kategori";
+
+  useEffect(() => setTampilanState(tampilanAwal()), []);
+
+  function setTampilan(v) {
+    setTampilanState(v);
+    try {
+      localStorage.setItem(KUNCI_TAMPILAN, v);
+    } catch {
+      /* abaikan */
+    }
+  }
 
   const bpjs = penjamin === "bpjs";
 
@@ -197,6 +222,83 @@ export function PilihPemeriksaan({
     return map;
   }, [paketPerKode, petaTes]);
 
+  /** Satu baris tes bercentang; `denganTarif` = tampilkan tarif di kanan (tampilan per kategori). */
+  function barisTes(t, denganTarif) {
+    const aktif = terpilihSet.has(t.kode);
+    const asalPaket = paketPerKode.get(t.kode) || [];
+    const terkunci = asalPaket.length > 0;
+    const kritis = (petaPeringatan.get(t.kode) || []).filter((p) => p.jenis !== "tidak_dijamin");
+    const tidakDijamin = bpjs && !t.dijamin_bpjs;
+    const disorot = kata && indeks.get(t.kode) === sorot;
+    const tarif = bpjs ? t.tarif_bpjs : t.tarif;
+    return (
+      <li key={t.kode}>
+        <label
+          title={
+            terkunci
+              ? `Termasuk paket ${asalPaket.map((p) => p.nama).join(", ")} — lepas paketnya untuk mengubah`
+              : `${t.kode} · ${t.jenis_spesimen || "spesimen —"} · Rp ${rupiah(tarif)}`
+          }
+          className={cn(
+            "flex items-start gap-2 rounded transition",
+            denganTarif ? "rounded-lg border px-3 py-2" : "px-1 py-[3px]",
+            denganTarif && (aktif ? "border-sky-200" : "border-transparent"),
+            terkunci ? "cursor-not-allowed" : "cursor-pointer hover:bg-muted/70",
+            aktif && (denganTarif ? "bg-sky-50" : "bg-accent"),
+            tidakDijamin && !aktif && "opacity-60",
+            disorot && "ring-2 ring-teal-500/60"
+          )}
+        >
+          <input
+            type="checkbox"
+            checked={aktif}
+            disabled={terkunci}
+            onChange={() => pilihTes(t)}
+            className={cn(
+              "shrink-0 accent-[hsl(var(--primary))]",
+              denganTarif ? "mt-[1px] h-[18px] w-[18px]" : "mt-[3px] h-3.5 w-3.5"
+            )}
+          />
+          <span
+            className={cn(
+              "min-w-0 flex-1 leading-snug text-foreground",
+              denganTarif ? "text-[14px]" : "text-[13px]",
+              aktif && "font-semibold"
+            )}
+          >
+            {t.nama}
+          </span>
+          {terkunci ? (
+            <Lock className="mt-[3px] h-3 w-3 shrink-0 text-sky-700" aria-label="Dari paket" />
+          ) : null}
+          {tidakDijamin ? (
+            <Info
+              title="Tidak dijamin BPJS non kapitasi"
+              className="mt-[3px] h-3 w-3 shrink-0 text-muted-foreground"
+            />
+          ) : null}
+          {kritis.length ? (
+            <AlertTriangle
+              title={kritis.map((p) => p.pesan).join(" · ")}
+              className="mt-[2px] h-3.5 w-3.5 shrink-0 text-yellow-500"
+            />
+          ) : null}
+          {denganTarif ? (
+            <span className="tnum shrink-0 text-[13px] text-foreground">
+              {tarif ? `Rp ${rupiah(tarif)}` : "—"}
+            </span>
+          ) : null}
+        </label>
+      </li>
+    );
+  }
+
+  /** Ikon paket mengikuti bagian tes pertamanya. */
+  function ikonPaket(p) {
+    const kode = Array.isArray(p?.test_kode) ? p.test_kode[0] : "";
+    return ikonBagian(petaBagian.get(kode) || p?.nama);
+  }
+
   /** "Pilih Semua" satu kategori: centang semua yang belum, atau lepas semua bila sudah lengkap. */
   function pilihSemua(daftar, centang) {
     daftar.forEach((t) => {
@@ -295,6 +397,33 @@ export function PilihPemeriksaan({
             autoComplete="off"
           />
         </label>
+        <div
+          role="radiogroup"
+          aria-label="Tampilan daftar pemeriksaan"
+          className="flex rounded-lg border border-border bg-muted/50 p-0.5"
+        >
+          {[
+            ["kategori", "Per kategori", LayoutGrid],
+            ["formulir", "Formulir", List],
+          ].map(([v, label, Ikon]) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={tampilan === v}
+              onClick={() => setTampilan(v)}
+              className={cn(
+                "inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-[12px] font-semibold transition",
+                tampilan === v
+                  ? "bg-primary text-white shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Ikon className="h-4 w-4" />
+              {label}
+            </button>
+          ))}
+        </div>
         {bpjs ? (
           <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-foreground">
             <input
@@ -310,14 +439,64 @@ export function PilihPemeriksaan({
 
       {/* 2. Paket & sering dipilih */}
       <div className="space-y-2">
-        {paket.length ? (
+        {paket.length && kartu && (seringPaketTampil.length || grupPaketSisa.length) ? (
+          <div>
+            <p className="mb-2 flex items-center gap-1.5 text-[15px] font-bold text-foreground">
+              <Star className="h-4 w-4 text-primary" />
+              Paket / Pemeriksaan Populer
+            </p>
+            <div className={GRID_KARTU}>
+              {seringPaketTampil.map((p) => {
+                const kunci = p.kode || p.id;
+                return (
+                  <ChipPaket
+                    key={kunci}
+                    dasar={namaDasarPaket(p)}
+                    varian={[p]}
+                    aktifKode={paketDipilih[kunci] ? kunci : ""}
+                    onToggle={pilihPaketCepat}
+                    onPilihVarian={pilihVarian}
+                    kartu
+                    ikon={ikonPaket(p)}
+                  />
+                );
+              })}
+              {grupPaketSisa.flatMap((g) =>
+                g.dasar.map((d) => {
+                  const aktif = d.varian.find((p) => paketDipilih[p.kode || p.id]);
+                  return (
+                    <ChipPaket
+                      key={`${g.grup}-${d.nama}`}
+                      dasar={d.nama}
+                      varian={d.varian}
+                      aktifKode={aktif ? aktif.kode || aktif.id : ""}
+                      onToggle={onTogglePaket}
+                      onPilihVarian={pilihVarian}
+                      kartu
+                      ikon={ikonPaket(d.varian[0])}
+                    />
+                  );
+                })
+              )}
+            </div>
+          </div>
+        ) : null}
+        {paket.length && !kartu ? (
           <div className="space-y-2">
             {seringPaketTampil.length ? (
               <div>
-                <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-                  Paket sering dipakai
+                <p
+                  className={cn(
+                    "mb-1 font-bold",
+                    kartu
+                      ? "flex items-center gap-1.5 text-[14px] text-foreground"
+                      : "text-[11px] uppercase tracking-wide text-muted-foreground"
+                  )}
+                >
+                  {kartu ? <Star className="h-4 w-4 text-primary" /> : null}
+                  {kartu ? "Paket / Pemeriksaan Populer" : "Paket sering dipakai"}
                 </p>
-                <div className="flex flex-wrap gap-1.5">
+                <div className={kartu ? GRID_KARTU : "flex flex-wrap gap-1.5"}>
                   {seringPaketTampil.map((p) => {
                     const kunci = p.kode || p.id;
                     return (
@@ -328,6 +507,8 @@ export function PilihPemeriksaan({
                         aktifKode={paketDipilih[kunci] ? kunci : ""}
                         onToggle={pilihPaketCepat}
                         onPilihVarian={pilihVarian}
+                        kartu={kartu}
+                        ikon={ikonPaket(p)}
                       />
                     );
                   })}
@@ -337,10 +518,17 @@ export function PilihPemeriksaan({
 
             {grupPaketSisa.map((g) => (
               <div key={g.grup}>
-                <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-                  {g.grup}
+                <p
+                  className={cn(
+                    "mb-1 font-bold",
+                    kartu
+                      ? "text-[13px] text-foreground"
+                      : "text-[11px] uppercase tracking-wide text-muted-foreground"
+                  )}
+                >
+                  {kartu ? `Paket ${g.grup}` : g.grup}
                 </p>
-                <div className="flex flex-wrap gap-1.5">
+                <div className={kartu ? GRID_KARTU : "flex flex-wrap gap-1.5"}>
                   {g.dasar.map((d) => {
                     const aktif = d.varian.find((p) => paketDipilih[p.kode || p.id]);
                     return (
@@ -351,6 +539,8 @@ export function PilihPemeriksaan({
                         aktifKode={aktif ? aktif.kode || aktif.id : ""}
                         onToggle={onTogglePaket}
                         onPilihVarian={pilihVarian}
+                        kartu={kartu}
+                        ikon={ikonPaket(d.varian[0])}
                       />
                     );
                   })}
@@ -401,8 +591,24 @@ export function PilihPemeriksaan({
         </p>
       ) : null}
 
-      {/* 3. Semua kategori terbuka berkolom seperti formulir permintaan kertas (e-Labkesda). */}
-      {grup.length ? (
+      {/* 3a. Per kategori: menu kategori di kiri, tes + tarif dua kolom di kanan. */}
+      {grup.length && kartu ? (
+        <TampilanKategori
+          grup={grup}
+          kata={kata}
+          katAktif={katAktif}
+          setKatAktif={setKatAktif}
+          jumlahKategori={jumlahKategori}
+          paketPerKategori={paketPerKategori}
+          barisTes={(t) => barisTes(t, true)}
+          pilihSemua={pilihSemua}
+          terpilihSet={terpilihSet}
+          paketPerKode={paketPerKode}
+        />
+      ) : null}
+
+      {/* 3b. Formulir: semua kategori terbuka berkolom seperti formulir kertas (e-Labkesda). */}
+      {grup.length && !kartu ? (
         <div
           className="rounded-lg border border-border bg-card px-4 py-3"
           style={{ columnWidth: "230px", columnGap: "2rem" }}
@@ -450,77 +656,111 @@ export function PilihPemeriksaan({
                     ))}
                   </p>
                 ) : null}
-                <ul>
-                  {daftar.map((t) => {
-                    const aktif = terpilihSet.has(t.kode);
-                    const asalPaket = paketPerKode.get(t.kode) || [];
-                    const terkunci = asalPaket.length > 0;
-                    const kritis = (petaPeringatan.get(t.kode) || []).filter(
-                      (p) => p.jenis !== "tidak_dijamin"
-                    );
-                    const tidakDijamin = bpjs && !t.dijamin_bpjs;
-                    const disorot = kata && indeks.get(t.kode) === sorot;
-                    return (
-                      <li key={t.kode}>
-                        <label
-                          title={
-                            terkunci
-                              ? `Termasuk paket ${asalPaket.map((p) => p.nama).join(", ")} — lepas paketnya untuk mengubah`
-                              : `${t.kode} · ${t.jenis_spesimen || "spesimen —"} · Rp ${rupiah(
-                                  bpjs ? t.tarif_bpjs : t.tarif
-                                )}`
-                          }
-                          className={cn(
-                            "flex items-start gap-2 rounded px-1 py-[3px] transition",
-                            terkunci ? "cursor-not-allowed" : "cursor-pointer hover:bg-muted/70",
-                            aktif && "bg-accent",
-                            tidakDijamin && !aktif && "opacity-60",
-                            disorot && "ring-2 ring-teal-500/60"
-                          )}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={aktif}
-                            disabled={terkunci}
-                            onChange={() => pilihTes(t)}
-                            className="mt-[3px] h-3.5 w-3.5 shrink-0 accent-teal-600"
-                          />
-                          <span
-                            className={cn(
-                              "min-w-0 flex-1 text-[13px] leading-snug text-foreground",
-                              aktif && "font-semibold"
-                            )}
-                          >
-                            {t.nama}
-                          </span>
-                          {terkunci ? (
-                            <Lock
-                              className="mt-[3px] h-3 w-3 shrink-0 text-sky-700"
-                              aria-label="Dari paket"
-                            />
-                          ) : null}
-                          {tidakDijamin ? (
-                            <Info
-                              title="Tidak dijamin BPJS non kapitasi"
-                              className="mt-[3px] h-3 w-3 shrink-0 text-muted-foreground"
-                            />
-                          ) : null}
-                          {kritis.length ? (
-                            <AlertTriangle
-                              title={kritis.map((p) => p.pesan).join(" · ")}
-                              className="mt-[2px] h-3.5 w-3.5 shrink-0 text-yellow-500"
-                            />
-                          ) : null}
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <ul>{daftar.map((t) => barisTes(t, false))}</ul>
               </section>
             );
           })}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** Tampilan per kategori: daftar kategori di kiri, isi kategori terpilih (dua kolom bertarif) di kanan. */
+function TampilanKategori({
+  grup,
+  kata,
+  katAktif,
+  setKatAktif,
+  jumlahKategori,
+  paketPerKategori,
+  barisTes,
+  pilihSemua,
+  terpilihSet,
+  paketPerKode,
+}) {
+  const nama = grup.some(([n]) => n === katAktif) ? katAktif : grup[0][0];
+  // Saat mencari: tampilkan semua hasil yang cocok, dikelompokkan per kategori.
+  const tampil = kata ? grup : grup.filter(([n]) => n === nama);
+
+  return (
+    <div className="grid overflow-hidden rounded-xl border border-border bg-card md:grid-cols-[250px_minmax(0,1fr)]">
+      <nav className="border-b border-border p-3 md:border-b-0 md:border-r">
+        <p className="mb-2 px-1 text-[13px] font-bold text-foreground">Kategori Pemeriksaan</p>
+        <ul className="flex gap-1 overflow-x-auto md:block md:space-y-0.5 md:overflow-visible">
+          {grup.map(([n, daftar]) => {
+            const Ikon = ikonBagian(n);
+            const aktif = !kata && n === nama;
+            const dipilih = jumlahKategori.get(n) || 0;
+            return (
+              <li key={n} className="shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setKatAktif(n)}
+                  aria-current={aktif ? "true" : undefined}
+                  className={cn(
+                    "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition",
+                    aktif
+                      ? "bg-sky-100 font-semibold text-primary"
+                      : "text-foreground hover:bg-muted"
+                  )}
+                >
+                  <Ikon className="h-4 w-4 shrink-0" />
+                  <span className="min-w-0 flex-1 leading-tight">{n}</span>
+                  {dipilih ? (
+                    <span className="tnum rounded-full bg-primary px-1.5 text-[11px] font-semibold text-white">
+                      {dipilih}
+                    </span>
+                  ) : null}
+                  <span className="tnum rounded-full bg-muted px-1.5 text-[11px] text-muted-foreground">
+                    {daftar.length}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <div className="min-w-0 space-y-4 p-4">
+        {tampil.map(([n, daftar]) => {
+          const bisaUbah = daftar.filter((t) => !(paketPerKode.get(t.kode) || []).length);
+          const semua = bisaUbah.length > 0 && bisaUbah.every((t) => terpilihSet.has(t.kode));
+          const sebagian = !semua && bisaUbah.some((t) => terpilihSet.has(t.kode));
+          const dariPaketNama = [...(paketPerKategori.get(n) || [])];
+          return (
+            <section key={n}>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h4 className="text-[18px] font-bold text-foreground">{n}</h4>
+                  {dariPaketNama.map((p) => (
+                    <span
+                      key={p}
+                      className="rounded bg-sky-100 px-1.5 text-[11px] font-semibold text-sky-800"
+                    >
+                      Paket: {p}
+                    </span>
+                  ))}
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={semua}
+                    ref={(el) => {
+                      if (el) el.indeterminate = sebagian;
+                    }}
+                    disabled={!bisaUbah.length}
+                    onChange={() => pilihSemua(bisaUbah, !semua)}
+                    className="h-[18px] w-[18px] accent-[hsl(var(--primary))]"
+                  />
+                  Pilih Semua ({daftar.length})
+                </label>
+              </div>
+              <ul className="grid gap-x-4 gap-y-1 lg:grid-cols-2">{daftar.map(barisTes)}</ul>
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }
