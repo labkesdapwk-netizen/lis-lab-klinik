@@ -4,14 +4,21 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   ArrowLeft,
+  CalendarDays,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ClipboardList,
+  Clock,
+  FileText,
+  FlaskConical,
+  Home,
+  Info,
   Loader2,
   Printer,
   Undo2,
+  User,
 } from "lucide-react";
-import { PageHeader } from "@/components/common/PageHeader";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/common/Field";
@@ -161,182 +168,251 @@ function KasirDetailPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={`Tagihan ${order.no_lab}`}
-        description={`${order.nama_pasien} · ${
-          /^RM/i.test(String(order.no_rm || "")) ? order.no_rm : `RM ${order.no_rm || "—"}`
-        }`}
-        actions={
-          <Button asChild variant="outline" size="sm">
-            <Link to="/kasir">
-              <ArrowLeft className="h-4 w-4" /> Kembali ke antrean
-            </Link>
-          </Button>
-        }
-      />
+      <nav className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+        <Link to="/" aria-label="Beranda" className="hover:text-primary">
+          <Home className="h-3.5 w-3.5" />
+        </Link>
+        <span>/</span>
+        <Link to="/kasir" className="hover:text-primary">
+          Kasir
+        </Link>
+        <span>/</span>
+        <span className="text-foreground">Tagihan Order</span>
+      </nav>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-          Tahap alur:
-          <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
-        </span>
-        {/* "Belum bayar" sama artinya dengan status order "Menunggu bayar" — cukup satu. */}
-        {order.status_bayar && order.status_bayar !== "belum_bayar" ? (
-          <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-            Pembayaran:
-            <StatusBadge tone={bayar.tone}>{bayar.label}</StatusBadge>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <FileText className="h-7 w-7 text-primary" />
+          <h1 className="text-[24px] font-bold leading-tight text-foreground">Tagihan Order</h1>
+          <span className="tnum rounded-md border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[20px] font-bold text-primary">
+            {order.no_lab}
           </span>
-        ) : null}
-        {order.prioritas === "cito" ? <StatusBadge tone="red">Cito</StatusBadge> : null}
-        <span className="text-[12px] text-muted-foreground">
-          Permintaan {formatTanggalWaktu(order.tgl_permintaan)}
-        </span>
+        </div>
+        <Button asChild variant="outline" className="h-10">
+          <Link to="/kasir">
+            <ArrowLeft className="h-4 w-4" /> Kembali ke antrean
+          </Link>
+        </Button>
+      </div>
+
+      <div className="grid gap-4 rounded-xl border border-border bg-card px-5 py-4 shadow-sm sm:grid-cols-2 xl:grid-cols-[1.3fr_1fr_1.2fr_1fr] xl:divide-x xl:divide-border">
+        <div className="flex items-center gap-3">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sky-100 text-primary">
+            <User className="h-6 w-6" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-[17px] font-bold uppercase text-foreground">
+              {order.nama_pasien}
+            </p>
+            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px]">
+              <span className="tnum text-muted-foreground">
+                {/^RM/i.test(String(order.no_rm || "")) ? order.no_rm : `RM ${order.no_rm || "—"}`}
+              </span>
+              <span className="rounded-md bg-sky-100 px-2 py-0.5 font-semibold text-sky-800">
+                Pasien {LABEL_PENJAMIN[order.penjamin] || "Umum"}
+              </span>
+              {order.prioritas === "cito" ? <StatusBadge tone="red">Cito</StatusBadge> : null}
+            </div>
+          </div>
+        </div>
+        <InfoStrip ikon={CalendarDays} label="Tgl Permintaan">
+          <span className="tnum">{formatTanggalWaktu(order.tgl_permintaan)}</span>
+        </InfoStrip>
+        <InfoStrip ikon={FlaskConical} label="Dokter/Pengirim">
+          {order.pengirim_nama || "—"}
+        </InfoStrip>
+        <InfoStrip ikon={Clock} label="Status Pembayaran">
+          <span className="flex flex-wrap items-center gap-1.5">
+            {sudahDitagih ? (
+              <StatusBadge tone={metaTagihan.tone}>{metaTagihan.label}</StatusBadge>
+            ) : order.status_bayar && order.status_bayar !== "belum_bayar" ? (
+              <StatusBadge tone={bayar.tone}>{bayar.label}</StatusBadge>
+            ) : jumlahItemBaru > 0 && order.status !== "batal" ? (
+              <StatusBadge tone="yellow">Menunggu bayar</StatusBadge>
+            ) : (
+              <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
+            )}
+          </span>
+        </InfoStrip>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-        <div className="rounded-lg border border-border bg-card p-4">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <p className="text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
-              {sudahDitagih ? "Rincian tagihan" : "Rincian pemeriksaan belum ditagihkan"}
-            </p>
+        <div className="space-y-4">
+          <Kartu
+            ikon={ClipboardList}
+            judul={sudahDitagih ? "Rincian Tagihan" : "Rincian Pemeriksaan"}
+          >
             {sudahDitagih ? (
-              <StatusBadge tone={metaTagihan.tone}>{metaTagihan.label}</StatusBadge>
-            ) : null}
-          </div>
-          {sudahDitagih ? (
-            <table className="w-full text-[12px]">
-              <thead className="text-left text-[11px] uppercase text-muted-foreground">
-                <tr>
-                  <th className="py-1">Pemeriksaan</th>
-                  <th className="py-1">Kwitansi</th>
-                  <th className="py-1 text-right">Tarif (Rp)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rincianTagihan.map((r, i) => (
-                  <tr key={`${r.kode}-${i}`} className="border-t border-border align-top">
-                    <td className="py-1.5 pr-2">{r.nama}</td>
-                    <td className="tnum py-1.5 pr-2 text-[11px] text-muted-foreground">
-                      {r.kwitansi}
-                    </td>
-                    <td className="tnum py-1.5 text-right">{rupiah(r.tarif)}</td>
+              <table className="w-full text-[13px]">
+                <thead className="bg-muted/70 text-left text-[12px] font-semibold text-foreground">
+                  <tr>
+                    <th className="w-12 rounded-l-md px-3 py-2">No</th>
+                    <th className="px-2 py-2">Pemeriksaan</th>
+                    <th className="px-2 py-2">Kwitansi</th>
+                    <th className="rounded-r-md px-3 py-2 text-right">Tarif (Rp)</th>
                   </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="border-t border-border font-semibold">
-                  <td className="py-1.5" colSpan={2}>
-                    Total
-                  </td>
-                  <td className="tnum py-1.5 text-right">{rupiah(totalTagihan)}</td>
-                </tr>
-              </tfoot>
-            </table>
-          ) : jumlahItemBaru === 0 ? (
-            <p className="text-[13px] text-muted-foreground">
-              {order.status === "batal"
-                ? "Order dibatalkan — tidak ada tagihan."
-                : "Belum ada pemeriksaan pada order ini."}
-            </p>
-          ) : (
-            <table className="w-full text-[12px]">
-              <thead className="text-left text-[11px] uppercase text-muted-foreground">
-                <tr>
-                  <th className="py-1">Pemeriksaan</th>
-                  <th className="py-1 text-right">Tarif (Rp)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rincian.map((r, i) => {
-                  const adaIsi = Array.isArray(r.isi) && r.isi.length > 0;
-                  const terbuka = bukaPaket.has(r.kode);
-                  return (
-                    <tr key={`${r.kode}-${i}`} className="border-t border-border align-top">
-                      <td className="py-1.5 pr-2">
-                        {adaIsi ? (
-                          <button
-                            type="button"
-                            className="inline-flex items-center gap-1 text-left font-medium hover:text-primary"
-                            aria-expanded={terbuka}
-                            onClick={() =>
-                              setBukaPaket((prev) => {
-                                const next = new Set(prev);
-                                if (next.has(r.kode)) next.delete(r.kode);
-                                else next.add(r.kode);
-                                return next;
-                              })
-                            }
-                          >
-                            {terbuka ? (
-                              <ChevronDown className="h-3.5 w-3.5" />
-                            ) : (
-                              <ChevronRight className="h-3.5 w-3.5" />
-                            )}
-                            {r.nama}
-                            <span className="text-[10.5px] font-normal text-muted-foreground">
-                              ({r.isi.length} tes)
-                            </span>
-                          </button>
-                        ) : (
-                          r.nama
-                        )}
-                        {adaIsi && terbuka ? (
-                          <ul className="mt-0.5 list-disc pl-8 text-[11px] text-muted-foreground">
-                            {r.isi.map((n, j) => (
-                              <li key={`${n}-${j}`}>{n}</li>
-                            ))}
-                          </ul>
-                        ) : null}
-                        {fktp && kodeFktp.has(r.kode) ? (
-                          <span className="ml-1.5 rounded bg-orange-100 px-1 py-0.5 text-[10px] font-semibold text-orange-900">
-                            FKTP
-                          </span>
-                        ) : null}
+                </thead>
+                <tbody>
+                  {rincianTagihan.map((r, i) => (
+                    <tr
+                      key={`${r.kode}-${i}`}
+                      className="border-b border-border/60 align-top last:border-0"
+                    >
+                      <td className="tnum px-3 py-2.5">{i + 1}</td>
+                      <td className="px-2 py-2.5">{r.nama}</td>
+                      <td className="tnum px-2 py-2.5 text-[12px] text-muted-foreground">
+                        {r.kwitansi}
                       </td>
-                      <td className="tnum py-1.5 text-right">{rupiah(r.tarif)}</td>
+                      <td className="tnum px-3 py-2.5 text-right font-semibold">
+                        {rupiah(r.tarif)}
+                      </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-              <tfoot>
-                <tr className="border-t border-border font-semibold">
-                  <td className="py-1.5">Total</td>
-                  <td className="tnum py-1.5 text-right">{rupiah(total)}</td>
-                </tr>
-                {fktp ? (
-                  <>
-                    <tr className="text-muted-foreground">
-                      <td className="py-0.5">Ditagihkan ke {fktp.nama}</td>
-                      <td className="tnum py-0.5 text-right">{rupiah(fktp.total)}</td>
-                    </tr>
-                    <tr className="font-semibold">
-                      <td className="py-0.5">Dibayar pasien</td>
-                      <td className="tnum py-0.5 text-right">{rupiah(totalPasien)}</td>
-                    </tr>
-                  </>
-                ) : null}
-              </tfoot>
-            </table>
-          )}
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={4} className="pt-3">
+                      <div className="flex items-center justify-between rounded-lg bg-sky-100/80 px-4 py-3">
+                        <span className="text-[15px] font-bold text-foreground">Total Tagihan</span>
+                        <span className="tnum text-[20px] font-bold text-foreground">
+                          Rp {rupiah(totalTagihan)}
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            ) : jumlahItemBaru === 0 ? (
+              <p className="text-[13px] text-muted-foreground">
+                {order.status === "batal"
+                  ? "Order dibatalkan — tidak ada tagihan."
+                  : "Belum ada pemeriksaan pada order ini."}
+              </p>
+            ) : (
+              <table className="w-full text-[13px]">
+                <thead className="bg-muted/70 text-left text-[12px] font-semibold text-foreground">
+                  <tr>
+                    <th className="w-12 rounded-l-md px-3 py-2">No</th>
+                    <th className="px-2 py-2">Pemeriksaan</th>
+                    <th className="rounded-r-md px-3 py-2 text-right">Tarif (Rp)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rincian.map((r, i) => {
+                    const adaIsi = Array.isArray(r.isi) && r.isi.length > 0;
+                    const terbuka = bukaPaket.has(r.kode);
+                    return (
+                      <tr
+                        key={`${r.kode}-${i}`}
+                        className="border-b border-border/60 align-top last:border-0"
+                      >
+                        <td className="tnum px-3 py-2.5">{i + 1}</td>
+                        <td className="px-2 py-2.5">
+                          {adaIsi ? (
+                            <button
+                              type="button"
+                              className="inline-flex items-center gap-1.5 text-left font-semibold hover:text-primary"
+                              aria-expanded={terbuka}
+                              onClick={() =>
+                                setBukaPaket((prev) => {
+                                  const next = new Set(prev);
+                                  if (next.has(r.kode)) next.delete(r.kode);
+                                  else next.add(r.kode);
+                                  return next;
+                                })
+                              }
+                            >
+                              {terbuka ? (
+                                <ChevronDown className="h-3.5 w-3.5" />
+                              ) : (
+                                <ChevronRight className="h-3.5 w-3.5" />
+                              )}
+                              {r.nama}
+                              <span className="text-[12px] font-normal text-muted-foreground">
+                                ({r.isi.length} tes)
+                              </span>
+                            </button>
+                          ) : (
+                            r.nama
+                          )}
+                          {adaIsi && terbuka ? (
+                            <ul className="mt-2 list-disc space-y-1 rounded-md bg-muted/50 py-2 pl-9 pr-3 text-[13px] text-foreground">
+                              {r.isi.map((n, j) => (
+                                <li key={`${n}-${j}`}>{n}</li>
+                              ))}
+                            </ul>
+                          ) : null}
+                          {fktp && kodeFktp.has(r.kode) ? (
+                            <span className="ml-1.5 rounded bg-orange-100 px-1 py-0.5 text-[10px] font-semibold text-orange-900">
+                              FKTP
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="tnum px-3 py-2.5 text-right font-semibold">
+                          {rupiah(r.tarif)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={3} className="pt-3">
+                      <div className="flex items-center justify-between rounded-lg bg-sky-100/80 px-4 py-3">
+                        <span className="text-[15px] font-bold text-foreground">Total Tagihan</span>
+                        <span className="tnum text-[20px] font-bold text-foreground">
+                          Rp {rupiah(total)}
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                  {fktp ? (
+                    <>
+                      <tr className="text-muted-foreground">
+                        <td colSpan={2} className="px-3 pt-2">
+                          Ditagihkan ke {fktp.nama}
+                        </td>
+                        <td className="tnum px-3 pt-2 text-right">{rupiah(fktp.total)}</td>
+                      </tr>
+                      <tr className="font-semibold">
+                        <td colSpan={2} className="px-3 py-1">
+                          Dibayar pasien
+                        </td>
+                        <td className="tnum px-3 py-1 text-right">{rupiah(totalPasien)}</td>
+                      </tr>
+                    </>
+                  ) : null}
+                </tfoot>
+              </table>
+            )}
+          </Kartu>
 
-          <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
-            <dt className="text-muted-foreground">Dokter/pengirim</dt>
-            <dd>{order.pengirim_nama || "—"}</dd>
-            <dt className="text-muted-foreground">Penjamin</dt>
-            <dd>{LABEL_PENJAMIN[order.penjamin] || "Umum"}</dd>
-            <dt className="text-muted-foreground">Prioritas</dt>
-            <dd className={order.prioritas === "cito" ? "font-bold text-red-700" : ""}>
-              {order.prioritas === "cito" ? "CITO" : "Rutin"}
-            </dd>
-            <dt className="text-muted-foreground">Faskes perujuk</dt>
-            <dd>{order.nama_faskes_perujuk || "—"}</dd>
-          </dl>
+          <Kartu ikon={Info} judul="Informasi Order">
+            <dl className="grid grid-cols-[140px_12px_1fr] gap-y-2 text-[13px]">
+              <dt className="text-muted-foreground">Penjamin</dt>
+              <dd className="text-muted-foreground">:</dd>
+              <dd>{LABEL_PENJAMIN[order.penjamin] || "Umum"}</dd>
+              <dt className="text-muted-foreground">Prioritas</dt>
+              <dd className="text-muted-foreground">:</dd>
+              <dd className={order.prioritas === "cito" ? "font-bold text-red-700" : ""}>
+                {order.prioritas === "cito" ? "CITO" : "Rutin"}
+              </dd>
+              <dt className="text-muted-foreground">Faskes Perujuk</dt>
+              <dd className="text-muted-foreground">:</dd>
+              <dd>{order.nama_faskes_perujuk || "—"}</dd>
+              <dt className="text-muted-foreground">Dokter/Pengirim</dt>
+              <dd className="text-muted-foreground">:</dd>
+              <dd>{order.pengirim_nama || "—"}</dd>
+              <dt className="text-muted-foreground">Tahap alur</dt>
+              <dd className="text-muted-foreground">:</dd>
+              <dd>
+                <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
+              </dd>
+            </dl>
+          </Kartu>
         </div>
 
-        <div className="rounded-lg border border-border bg-card p-4">
-          <p className="mb-3 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Pembayaran
-          </p>
+        <div className="h-fit rounded-xl border border-border bg-card p-4 shadow-sm">
           {selesai ? (
             <div className="space-y-3 rounded border border-emerald-300 bg-emerald-50 p-3">
               <p className="flex items-center gap-1.5 text-[14px] font-bold text-emerald-800">
@@ -535,6 +611,30 @@ function KasirDetailPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function Kartu({ ikon: Ikon, judul, children }) {
+  return (
+    <section className="rounded-xl border border-border bg-card shadow-sm">
+      <header className="flex items-center gap-2.5 border-b border-border px-4 py-3">
+        <Ikon className="h-5 w-5 text-primary" />
+        <h2 className="text-[16px] font-bold text-foreground">{judul}</h2>
+      </header>
+      <div className="p-4">{children}</div>
+    </section>
+  );
+}
+
+function InfoStrip({ ikon: Ikon, label, children }) {
+  return (
+    <div className="flex items-center gap-3 xl:pl-5">
+      <Ikon className="h-5 w-5 shrink-0 text-muted-foreground" />
+      <div className="min-w-0">
+        <p className="text-[11px] text-muted-foreground">{label}</p>
+        <div className="text-[14px] font-medium text-foreground">{children}</div>
+      </div>
     </div>
   );
 }
