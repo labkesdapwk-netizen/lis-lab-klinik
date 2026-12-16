@@ -18,9 +18,10 @@ export function AlamatPasien({ form, set, setPatch, alamatLama, manual, setManua
         aksi={beda ? null : aksi}
       />
 
-      <label className="flex cursor-pointer items-center gap-2 rounded border border-border bg-white px-3 py-2 text-[12px] font-semibold text-foreground">
+      <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-sky-100 bg-white px-4 py-3 text-[13px] font-semibold text-foreground shadow-sm">
         <input
           type="checkbox"
+          className="h-4 w-4 accent-[hsl(var(--primary))]"
           checked={!beda}
           onChange={(e) =>
             setPatch(
@@ -50,7 +51,7 @@ export function AlamatPasien({ form, set, setPatch, alamatLama, manual, setManua
           setManual={setManual}
           aksi={aksi}
           awalan="domisili_"
-          judul="Alamat domisili"
+          judul="Alamat Domisili"
           keterangan="Tempat tinggal sekarang — untuk menghubungi pasien"
         />
       ) : null}

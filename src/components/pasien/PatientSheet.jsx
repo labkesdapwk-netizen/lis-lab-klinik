@@ -5,11 +5,19 @@ import {
   AlertTriangle,
   CheckCircle2,
   Copy,
+  FlaskConical,
+  IdCard,
   Info,
   Loader2,
   MessageCircle,
+  Phone,
+  Save,
   ShieldCheck,
+  User,
   UserCheck,
+  UserPlus,
+  UserRoundPen,
+  X,
 } from "lucide-react";
 import {
   Dialog,
@@ -36,6 +44,7 @@ import { cariDuplikatFn, cariPasienNikFn, cekNikSatusehatFn, simpanData } from "
 import { StatusNikSatusehat } from "@/components/pasien/StatusNikSatusehat";
 import { SalinKontakDialog } from "@/components/pasien/SalinKontakDialog";
 import { AlamatPasien } from "@/components/pasien/AlamatPasien";
+import { KartuForm, KotakIkon } from "@/components/pasien/KartuForm";
 import {
   KOLOM_ALAMAT,
   ambilAlamat,
@@ -362,262 +371,318 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
         }}
       >
         <DialogContent
-          className="flex max-h-[90vh] w-[95vw] max-w-[900px] flex-col gap-0 overflow-hidden p-0"
+          className="flex max-h-[92vh] w-[95vw] max-w-[1040px] flex-col gap-0 overflow-hidden rounded-2xl border-0 p-0 [&>button.absolute]:hidden"
           onInteractOutside={(e) => e.preventDefault()}
           onPointerDownOutside={(e) => e.preventDefault()}
         >
-          <DialogHeader className="shrink-0 border-b border-border px-5 py-3 pr-12">
-            <DialogTitle className="text-[15px]">
-              {dasar ? `Ubah pasien · ${dasar.no_rm || ""}` : "Pasien baru"}
-            </DialogTitle>
-            <DialogDescription className="text-[12px]">Mulai dari NIK.</DialogDescription>
+          <DialogHeader className="relative shrink-0 space-y-0 overflow-hidden bg-gradient-to-r from-[#0b4f8a] via-[#0f6cbd] to-[#1d8fe0] px-6 py-4 pr-14 text-left text-white">
+            <span
+              aria-hidden
+              className="pointer-events-none absolute -right-16 -top-24 h-64 w-96 rounded-full bg-white/10 blur-2xl"
+            />
+            <div className="relative flex items-center gap-4">
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/30">
+                {dasar ? <UserRoundPen className="h-7 w-7" /> : <UserPlus className="h-7 w-7" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <DialogTitle className="text-[22px] font-bold leading-tight text-white">
+                  {dasar ? `Ubah Pasien · ${dasar.no_rm || ""}` : "Pasien Baru"}
+                </DialogTitle>
+                <DialogDescription className="text-[13px] text-white/85">
+                  {dasar
+                    ? "Perbarui identitas pasien. Mulai dari NIK."
+                    : "Lengkapi identitas pasien untuk pendaftaran. Mulai dari NIK."}
+                </DialogDescription>
+              </div>
+              <div className="hidden items-center gap-2.5 border-l border-white/25 pl-4 md:flex">
+                <FlaskConical className="h-8 w-8 text-white/90" />
+                <div className="leading-tight">
+                  <p className="text-[16px] font-bold">LIS Labkes</p>
+                  <p className="text-[11px] text-white/80">UPTD Laboratorium Kesehatan</p>
+                  <p className="text-[11px] text-white/80">Kabupaten Purwakarta</p>
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label="Tutup"
+              onClick={mintaTutup}
+              className="absolute right-3 top-3 rounded-full p-1.5 text-white/90 hover:bg-white/15 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/60"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </DialogHeader>
 
-          <div ref={gulirRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
-            {dasar?.no_rm ? (
-              <div className="flex items-center gap-2 rounded border border-teal-200 bg-teal-50 px-2 py-1.5 text-[12px] text-teal-800">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Nomor rekam medis <b className="tnum">{dasar.no_rm}</b>
-              </div>
-            ) : (
-              <p className="rounded border border-dashed border-border px-2 py-1.5 text-[12px] text-muted-foreground">
-                No. RM dibuat otomatis saat disimpan.
-              </p>
-            )}
-
-            <Field
-              label={
-                <span className="inline-flex items-center gap-1">
-                  NIK
-                  <Popover open={infoNik} onOpenChange={setInfoNik}>
-                    <PopoverTrigger asChild>
-                      <button
-                        type="button"
-                        aria-label="Penjelasan NIK untuk SATUSEHAT"
-                        onMouseEnter={() => setInfoNik(true)}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setInfoNik((v) => !v);
-                        }}
-                        className="inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-primary"
-                      >
-                        <Info className="h-3.5 w-3.5" />
-                      </button>
-                    </PopoverTrigger>
-                    <PopoverContent
-                      align="start"
-                      className="w-[300px] p-3 text-[12px] leading-snug"
-                      onMouseLeave={() => setInfoNik(false)}
-                    >
-                      Hasil pemeriksaan dikirim ke SATUSEHAT berdasarkan NIK. Pastikan sama persis
-                      dengan KTP atau Kartu Keluarga. Untuk anak, gunakan NIK anak di KK.
-                    </PopoverContent>
-                  </Popover>
-                </span>
-              }
-              required
-            >
-              <Input
-                id="pasien-nik"
-                value={form.nik}
-                inputMode="numeric"
-                placeholder="16 digit NIK"
-                onChange={(e) => ubahNik(e.target.value)}
-              />
-              <span className="mt-1 flex items-start justify-between gap-2 text-[11px]">
-                <span className="text-muted-foreground">Wajib, sesuai KTP/KK</span>
-                <span
-                  className={`tnum shrink-0 font-semibold ${
-                    nikDigit === 16 ? "text-emerald-600" : "text-muted-foreground"
-                  }`}
-                >
-                  {nikDigit}/16
-                </span>
-              </span>
-              {nikSalah ? (
-                <span className="mt-0.5 block text-[11px] font-semibold text-red-600">
-                  NIK harus 16 digit (sekarang {nikDigit} digit)
-                </span>
-              ) : null}
-              {nikPeringatan ? (
-                <span className="mt-0.5 block text-[11px] font-semibold text-yellow-700">
-                  NIK tidak cocok dengan tanggal lahir/jenis kelamin, cek lagi
-                </span>
-              ) : null}
-            </Field>
-
-            {cekNik ? (
-              <p className="flex items-center gap-1.5 rounded border border-border bg-muted/60 px-2 py-1.5 text-[12px] text-muted-foreground">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Memeriksa NIK ke data pasien…
-              </p>
-            ) : null}
-
-            {mpi.nik && mpi.nik === form.nik ? (
-              <StatusNikSatusehat memuat={mpi.memuat} hasil={mpi.hasil} />
-            ) : null}
-
-            {temuan && temuan.id !== dasar?.id ? (
-              <div className="rounded border-2 border-sky-400 bg-sky-50 p-3">
-                <p className="flex items-center gap-1.5 text-[13px] font-bold text-sky-900">
-                  <UserCheck className="h-4 w-4" />
-                  Pasien lama ditemukan
-                </p>
-                <div className="mt-1.5 space-y-0.5 text-[12px] text-sky-900">
-                  <p>
-                    <span className="tnum font-bold">{temuan.no_rm || "—"}</span> ·{" "}
-                    {namaBersapaan(temuan)}
-                  </p>
-                  <p className="tnum">
-                    {formatTanggal(temuan.tgl_lahir)} · {usiaTeks(temuan.tgl_lahir)}
-                  </p>
-                  <p>{temuan.alamat || "Alamat belum diisi"}</p>
-                  <p>
-                    Kunjungan terakhir:{" "}
-                    <b>
-                      {temuan.kunjungan_terakhir
-                        ? formatTanggal(temuan.kunjungan_terakhir)
-                        : "belum pernah"}
-                    </b>
-                  </p>
-                </div>
-                {dasar ? (
-                  <p className="mt-1.5 rounded border border-red-300 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700">
-                    NIK ini milik pasien lain — tidak dapat disimpan.
-                  </p>
-                ) : null}
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <Button
-                    size="sm"
-                    className="h-8 gap-1.5 text-[12px]"
-                    onClick={() => pakaiPasien(temuan)}
-                  >
-                    <UserCheck className="h-3.5 w-3.5" />
-                    Pakai pasien ini
-                  </Button>
-                  <button
-                    type="button"
-                    onClick={() => perbarui(temuan)}
-                    className="rounded border border-sky-300 bg-white px-2 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-100"
-                  >
-                    Perbarui data
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
-            {nikDigit === 16 && !cekNik && !temuan && !dasar ? (
-              <p className="flex items-center gap-1.5 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-[12px] font-semibold text-emerald-700">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                NIK belum terdaftar — pasien baru
-              </p>
-            ) : null}
-
+          <div
+            ref={gulirRef}
+            className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-slate-50/80 px-6 py-5"
+          >
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-3">
-                <h3 className="text-[13px] font-bold text-foreground">Identitas</h3>
-
-                <Field label="Nama lengkap" required hint="Sesuai KTP">
-                  <Input
-                    id="pasien-nama"
-                    value={form.nama}
-                    className="uppercase"
-                    onChange={(e) => set("nama", rapikanNama(e.target.value))}
-                    onBlur={() => set("nama", rapikanNama(form.nama).trim())}
-                  />
-                  {form.nama.trim() ? (
-                    <span className="mt-1 block rounded border border-dashed border-border bg-muted/50 px-2 py-1 text-[12px]">
-                      <span className="text-muted-foreground">Nama pada dokumen: </span>
-                      <b className="font-semibold text-foreground">{namaBersapaan(form)}</b>
+              <div className="space-y-4">
+                <KartuForm
+                  ikon={User}
+                  judul="Identitas Pasien"
+                  aksi={
+                    dasar?.no_rm ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800">
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        No. RM <b className="tnum">{dasar.no_rm}</b>
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-muted-foreground">
+                        No. RM dibuat otomatis
+                      </span>
+                    )
+                  }
+                >
+                  <Field
+                    label={
+                      <span className="inline-flex items-center gap-1">
+                        NIK
+                        <Popover open={infoNik} onOpenChange={setInfoNik}>
+                          <PopoverTrigger asChild>
+                            <button
+                              type="button"
+                              aria-label="Penjelasan NIK untuk SATUSEHAT"
+                              onMouseEnter={() => setInfoNik(true)}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setInfoNik((v) => !v);
+                              }}
+                              className="inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-primary"
+                            >
+                              <Info className="h-3.5 w-3.5" />
+                            </button>
+                          </PopoverTrigger>
+                          <PopoverContent
+                            align="start"
+                            className="w-[300px] p-3 text-[12px] leading-snug"
+                            onMouseLeave={() => setInfoNik(false)}
+                          >
+                            Hasil pemeriksaan dikirim ke SATUSEHAT berdasarkan NIK. Pastikan sama
+                            persis dengan KTP atau Kartu Keluarga. Untuk anak, gunakan NIK anak di
+                            KK.
+                          </PopoverContent>
+                        </Popover>
+                      </span>
+                    }
+                    required
+                  >
+                    <KotakIkon ikon={IdCard}>
+                      <Input
+                        id="pasien-nik"
+                        value={form.nik}
+                        inputMode="numeric"
+                        placeholder="Masukkan 16 digit NIK"
+                        onChange={(e) => ubahNik(e.target.value)}
+                      />
+                    </KotakIkon>
+                    <span className="mt-1 flex items-start justify-between gap-2 text-[11px]">
+                      <span className="text-muted-foreground">
+                        Wajib, sesuai KTP/KK (16 digit angka)
+                      </span>
+                      <span
+                        className={`tnum shrink-0 font-semibold ${
+                          nikDigit === 16 ? "text-emerald-600" : "text-muted-foreground"
+                        }`}
+                      >
+                        {nikDigit}/16
+                      </span>
                     </span>
-                  ) : null}
-                </Field>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="Tanggal lahir" required>
-                    <TanggalLahirField
-                      value={form.tgl_lahir || ""}
-                      dariNik={dariNik}
-                      onChange={(v) => {
-                        setDariNik(false);
-                        set("tgl_lahir", v);
-                      }}
-                    />
-                  </Field>
-                  <div className="block">
-                    <span className="mb-1 block text-[12px] font-semibold text-foreground">
-                      Jenis kelamin<span className="ml-0.5 text-red-600">*</span>
-                    </span>
-                    <div
-                      role="radiogroup"
-                      aria-label="Jenis kelamin"
-                      className="grid grid-cols-2 gap-1.5"
-                    >
-                      {[
-                        ["L", "Laki-laki"],
-                        ["P", "Perempuan"],
-                      ].map(([v, label]) => (
-                        <button
-                          key={v}
-                          type="button"
-                          role="radio"
-                          aria-checked={form.jenis_kelamin === v}
-                          onClick={() => {
-                            setDariNik(false);
-                            set("jenis_kelamin", v);
-                          }}
-                          className={cn(
-                            "h-9 rounded border text-[13px] font-semibold transition-colors",
-                            form.jenis_kelamin === v
-                              ? "border-primary bg-primary/10 text-primary"
-                              : "border-input bg-white hover:bg-muted"
-                          )}
-                        >
-                          <span className="tnum mr-1 font-bold">{v}</span>
-                          <span className="font-normal">{label}</span>
-                        </button>
-                      ))}
-                    </div>
-                    {dariNik && form.jenis_kelamin ? (
-                      <span className="mt-1 block text-[11px] text-muted-foreground">
-                        Dari NIK — cek lagi
+                    {nikSalah ? (
+                      <span className="mt-0.5 block text-[11px] font-semibold text-red-600">
+                        NIK harus 16 digit (sekarang {nikDigit} digit)
                       </span>
                     ) : null}
-                  </div>
-                </div>
-
-                {dewasa ? (
-                  <Field label="Status perkawinan" required hint="Untuk sapaan Ny./Nn.">
-                    <div
-                      role="radiogroup"
-                      aria-label="Status perkawinan"
-                      className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
-                    >
-                      {STATUS_KAWIN.map((v) => (
-                        <button
-                          key={v}
-                          type="button"
-                          role="radio"
-                          aria-checked={form.status_perkawinan === v}
-                          onClick={() => set("status_perkawinan", v)}
-                          className={cn(
-                            "h-9 rounded border text-[13px] font-semibold transition-colors",
-                            form.status_perkawinan === v
-                              ? "border-primary bg-primary/10 text-primary"
-                              : "border-input bg-white hover:bg-muted"
-                          )}
-                        >
-                          {LABEL_STATUS_KAWIN[v]}
-                        </button>
-                      ))}
-                    </div>
+                    {nikPeringatan ? (
+                      <span className="mt-0.5 block text-[11px] font-semibold text-yellow-700">
+                        NIK tidak cocok dengan tanggal lahir/jenis kelamin, cek lagi
+                      </span>
+                    ) : null}
                   </Field>
-                ) : null}
 
-                <div className="space-y-2 rounded-lg border border-border bg-white p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-[12px] font-bold text-foreground">Kontak</h4>
+                  {cekNik ? (
+                    <p className="flex items-center gap-1.5 rounded border border-border bg-muted/60 px-2 py-1.5 text-[12px] text-muted-foreground">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Memeriksa NIK ke data pasien…
+                    </p>
+                  ) : null}
+
+                  {mpi.nik && mpi.nik === form.nik ? (
+                    <StatusNikSatusehat memuat={mpi.memuat} hasil={mpi.hasil} />
+                  ) : null}
+
+                  {temuan && temuan.id !== dasar?.id ? (
+                    <div className="rounded border-2 border-sky-400 bg-sky-50 p-3">
+                      <p className="flex items-center gap-1.5 text-[13px] font-bold text-sky-900">
+                        <UserCheck className="h-4 w-4" />
+                        Pasien lama ditemukan
+                      </p>
+                      <div className="mt-1.5 space-y-0.5 text-[12px] text-sky-900">
+                        <p>
+                          <span className="tnum font-bold">{temuan.no_rm || "—"}</span> ·{" "}
+                          {namaBersapaan(temuan)}
+                        </p>
+                        <p className="tnum">
+                          {formatTanggal(temuan.tgl_lahir)} · {usiaTeks(temuan.tgl_lahir)}
+                        </p>
+                        <p>{temuan.alamat || "Alamat belum diisi"}</p>
+                        <p>
+                          Kunjungan terakhir:{" "}
+                          <b>
+                            {temuan.kunjungan_terakhir
+                              ? formatTanggal(temuan.kunjungan_terakhir)
+                              : "belum pernah"}
+                          </b>
+                        </p>
+                      </div>
+                      {dasar ? (
+                        <p className="mt-1.5 rounded border border-red-300 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700">
+                          NIK ini milik pasien lain — tidak dapat disimpan.
+                        </p>
+                      ) : null}
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <Button
+                          size="sm"
+                          className="h-8 gap-1.5 text-[12px]"
+                          onClick={() => pakaiPasien(temuan)}
+                        >
+                          <UserCheck className="h-3.5 w-3.5" />
+                          Pakai pasien ini
+                        </Button>
+                        <button
+                          type="button"
+                          onClick={() => perbarui(temuan)}
+                          className="rounded border border-sky-300 bg-white px-2 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-100"
+                        >
+                          Perbarui data
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {nikDigit === 16 && !cekNik && !temuan && !dasar ? (
+                    <p className="flex items-center gap-1.5 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-[12px] font-semibold text-emerald-700">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      NIK belum terdaftar — pasien baru
+                    </p>
+                  ) : null}
+
+                  <Field label="Nama Lengkap" required>
+                    <KotakIkon ikon={User}>
+                      <Input
+                        id="pasien-nama"
+                        value={form.nama}
+                        className="uppercase placeholder:normal-case"
+                        placeholder="Masukkan nama lengkap sesuai KTP"
+                        onChange={(e) => set("nama", rapikanNama(e.target.value))}
+                        onBlur={() => set("nama", rapikanNama(form.nama).trim())}
+                      />
+                    </KotakIkon>
+                    {form.nama.trim() ? (
+                      <span className="mt-1 block rounded border border-dashed border-border bg-muted/50 px-2 py-1 text-[12px]">
+                        <span className="text-muted-foreground">Nama pada dokumen: </span>
+                        <b className="font-semibold text-foreground">{namaBersapaan(form)}</b>
+                      </span>
+                    ) : null}
+                  </Field>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Tanggal Lahir" required>
+                      <TanggalLahirField
+                        value={form.tgl_lahir || ""}
+                        dariNik={dariNik}
+                        onChange={(v) => {
+                          setDariNik(false);
+                          set("tgl_lahir", v);
+                        }}
+                      />
+                    </Field>
+                    <div className="block">
+                      <span className="mb-1 block text-[12px] font-semibold text-foreground">
+                        Jenis Kelamin<span className="ml-0.5 text-red-600">*</span>
+                      </span>
+                      <div
+                        role="radiogroup"
+                        aria-label="Jenis kelamin"
+                        className="grid grid-cols-2 gap-1.5"
+                      >
+                        {[
+                          ["L", "Laki-laki"],
+                          ["P", "Perempuan"],
+                        ].map(([v, label]) => (
+                          <button
+                            key={v}
+                            type="button"
+                            role="radio"
+                            aria-checked={form.jenis_kelamin === v}
+                            onClick={() => {
+                              setDariNik(false);
+                              set("jenis_kelamin", v);
+                            }}
+                            className={cn(
+                              "h-10 rounded-md border text-[13px] font-semibold transition-colors",
+                              form.jenis_kelamin === v
+                                ? "border-primary bg-primary/10 text-primary"
+                                : "border-input bg-white hover:bg-muted"
+                            )}
+                          >
+                            <span className="tnum mr-1 font-bold">{v}</span>
+                            <span className="font-normal">{label}</span>
+                          </button>
+                        ))}
+                      </div>
+                      {dariNik && form.jenis_kelamin ? (
+                        <span className="mt-1 block text-[11px] text-muted-foreground">
+                          Dari NIK — cek lagi
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {dewasa ? (
+                    <Field label="Status perkawinan" required hint="Untuk sapaan Ny./Nn.">
+                      <div
+                        role="radiogroup"
+                        aria-label="Status perkawinan"
+                        className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
+                      >
+                        {STATUS_KAWIN.map((v) => (
+                          <button
+                            key={v}
+                            type="button"
+                            role="radio"
+                            aria-checked={form.status_perkawinan === v}
+                            onClick={() => set("status_perkawinan", v)}
+                            className={cn(
+                              "h-10 rounded-md border text-[13px] font-semibold transition-colors",
+                              form.status_perkawinan === v
+                                ? "border-primary bg-primary/10 text-primary"
+                                : "border-input bg-white hover:bg-muted"
+                            )}
+                          >
+                            {LABEL_STATUS_KAWIN[v]}
+                          </button>
+                        ))}
+                      </div>
+                    </Field>
+                  ) : null}
+                </KartuForm>
+
+                <KartuForm ikon={Phone} judul="Kontak">
+                  <span className="mb-1 block text-[12px] font-semibold text-foreground">
+                    Nomor WhatsApp
+                  </span>
+                  <div className="flex gap-2">
+                    <KotakIkon ikon={MessageCircle} className="flex-1">
+                      <Input
+                        value={form.no_hp}
+                        inputMode="tel"
+                        placeholder="08xxxxxxxxxx"
+                        onChange={(e) => set("no_hp", normalisasiHp(e.target.value))}
+                      />
+                    </KotakIkon>
                     <button
                       type="button"
                       disabled={!waLink}
@@ -627,18 +692,12 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                           ? `Buka WhatsApp ${waLink.split("/").pop()}`
                           : "Isi No. HP yang valid dahulu"
                       }
-                      className="inline-flex items-center gap-1 rounded border border-border bg-white px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-3 text-[13px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      <MessageCircle className="h-3 w-3" />
+                      <MessageCircle className="h-4 w-4" />
                       Cek WA
                     </button>
                   </div>
-                  <Input
-                    value={form.no_hp}
-                    inputMode="tel"
-                    placeholder="08xxxxxxxxxx"
-                    onChange={(e) => set("no_hp", normalisasiHp(e.target.value))}
-                  />
                   <span className="block text-[11px] text-muted-foreground">
                     Nomor untuk dihubungi / kirim hasil
                   </span>
@@ -660,7 +719,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                   ) : null}
                   <label
                     className={cn(
-                      "mt-1 flex items-start gap-2 rounded border px-2 py-1.5 text-[12px]",
+                      "mt-1 flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-[12px]",
                       form.no_hp && !hpSalah
                         ? "border-emerald-200 bg-emerald-50/60"
                         : "border-border bg-muted/40 text-muted-foreground"
@@ -668,7 +727,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                   >
                     <input
                       type="checkbox"
-                      className="mt-0.5 h-3.5 w-3.5 accent-[hsl(var(--primary))]"
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
                       disabled={!form.no_hp || !!hpSalah}
                       checked={!!form.setuju_kirim_wa && !!form.no_hp}
                       onChange={(e) =>
@@ -680,11 +739,10 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                       }
                     />
                     <span>
-                      <b className="font-semibold text-foreground">
-                        Pasien setuju hasil dikirim via WhatsApp
-                      </b>{" "}
-                      ke nomor ini. Tanyakan langsung ke pasien; bila tidak setuju, hasil hanya
-                      diambil di loket.
+                      <b className="block text-[13px] font-semibold text-foreground">
+                        Pasien setuju hasil dikirim melalui WhatsApp ke nomor ini.
+                      </b>
+                      Tanyakan langsung ke pasien; bila tidak setuju, hasil hanya diambil di loket.
                       {form.setuju_kirim_wa && form.setuju_kirim_wa_waktu ? (
                         <span className="tnum block text-[11px] text-muted-foreground">
                           Dicatat {formatTanggal(form.setuju_kirim_wa_waktu)}
@@ -692,7 +750,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                       ) : null}
                     </span>
                   </label>
-                </div>
+                </KartuForm>
               </div>
 
               <div className="space-y-3">
@@ -707,10 +765,10 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                     <button
                       type="button"
                       onClick={() => setSalin(true)}
-                      className="inline-flex items-center gap-1 rounded border border-border bg-white px-1.5 py-0.5 text-[11px] font-semibold text-primary hover:bg-accent"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-primary/40 bg-white px-2.5 text-[12px] font-semibold text-primary shadow-sm hover:bg-sky-50"
                     >
-                      <Copy className="h-3 w-3" />
-                      Salin dari keluarga
+                      <Copy className="h-3.5 w-3.5" />
+                      Salin dari Keluarga
                     </button>
                   }
                 />
@@ -757,14 +815,18 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
             ) : null}
           </div>
 
-          <DialogFooter className="shrink-0 items-center gap-2 border-t border-border px-5 py-3">
-            <Button variant="outline" size="sm" onClick={mintaTutup}>
+          <DialogFooter className="shrink-0 items-center gap-3 border-t border-border bg-white px-6 py-4">
+            <Button
+              variant="outline"
+              className="h-11 min-w-[120px] text-[14px]"
+              onClick={mintaTutup}
+            >
               Batal
             </Button>
             {duplikat?.length ? (
               <Button
-                size="sm"
                 variant="secondary"
+                className="h-11 text-[14px]"
                 disabled={belumLengkap}
                 onClick={() => cobaSimpan(true)}
               >
@@ -772,8 +834,16 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                 Tetap buat baru
               </Button>
             ) : (
-              <Button size="sm" disabled={belumLengkap} onClick={() => cobaSimpan(false)}>
-                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+              <Button
+                className="h-11 min-w-[140px] gap-2 text-[14px]"
+                disabled={belumLengkap}
+                onClick={() => cobaSimpan(false)}
+              >
+                {saving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4" />
+                )}
                 Simpan
               </Button>
             )}

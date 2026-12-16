@@ -3,6 +3,7 @@ import { AlertTriangle, MapPin, RotateCw } from "lucide-react";
 import { ComboboxCari } from "@/components/common/ComboboxCari";
 import { Field, Input, Textarea } from "@/components/common/Field";
 import { JalanField } from "@/components/pasien/JalanField";
+import { KartuForm } from "@/components/pasien/KartuForm";
 import {
   WILAYAH_DEFAULT,
   ambilDesa,
@@ -64,7 +65,7 @@ export function AlamatFields({
   setManual,
   aksi,
   awalan = "",
-  judul = "Alamat sesuai KTP",
+  judul = "Alamat Sesuai KTP",
   keterangan = "Salin dari KTP pasien",
 }) {
   const form = awalan ? ambilAlamat(formAsli, awalan) : formAsli;
@@ -195,7 +196,7 @@ export function AlamatFields({
 
   if (manual) {
     return (
-      <div className="space-y-2">
+      <KartuForm ikon={MapPin} judul={judul} keterangan={keterangan} aksi={aksi}>
         {awalan ? null : (
           <div className="flex items-start gap-2 rounded border border-yellow-300 bg-yellow-50 p-2.5 text-[12px] text-yellow-900">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -205,7 +206,7 @@ export function AlamatFields({
             </span>
           </div>
         )}
-        <Field label={`${judul} (lengkap)`} required>
+        <Field label="Alamat lengkap" required>
           <Textarea
             rows={2}
             value={form.alamat || ""}
@@ -223,7 +224,7 @@ export function AlamatFields({
             Muat ulang data wilayah
           </button>
         )}
-      </div>
+      </KartuForm>
     );
   }
 
@@ -254,16 +255,8 @@ export function AlamatFields({
         </p>
       ) : null}
 
-      <div className="rounded-lg border border-border bg-white p-3">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h3 className="text-[13px] font-bold text-foreground">{judul}</h3>
-            {keterangan ? <p className="text-[11px] text-muted-foreground">{keterangan}</p> : null}
-          </div>
-          {aksi}
-        </div>
-
-        <div className="space-y-2">
+      <KartuForm ikon={MapPin} judul={judul} keterangan={keterangan} aksi={aksi}>
+        <div className="space-y-3">
           {ringkas ? (
             <div className="flex items-center justify-between gap-2 rounded border border-border bg-muted/40 px-2 py-1.5">
               <span className="min-w-0 truncate text-[12px] font-semibold text-foreground">
@@ -401,12 +394,15 @@ export function AlamatFields({
             </p>
           ) : null}
 
-          <p className="rounded border border-dashed border-border bg-muted/50 px-2 py-1 text-[11px]">
-            <span className="text-muted-foreground">Alamat tersimpan: </span>
-            <b className="font-semibold text-foreground">{lengkap || "—"}</b>
+          <p className="flex items-start gap-2 rounded-lg bg-sky-50 px-3 py-2 text-[12px]">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+            <span>
+              <span className="text-muted-foreground">Alamat tersimpan: </span>
+              <b className="font-semibold text-foreground">{lengkap || "—"}</b>
+            </span>
           </p>
         </div>
-      </div>
+      </KartuForm>
     </div>
   );
 }
