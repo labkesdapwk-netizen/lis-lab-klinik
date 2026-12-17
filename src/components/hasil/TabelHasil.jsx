@@ -72,7 +72,9 @@ export function TabelHasil({ items = [], aksi, showStatus = true, showDelta = tr
                   ) : null}
                 </td>
                 <td className="px-2.5 py-1.5">
-                  <p className="tnum text-[11px]">{it.rujukanTeks || h?.teks_rujukan_dipakai || "—"}</p>
+                  <p className="tnum text-[11px]">
+                    {it.rujukanTeks || h?.teks_rujukan_dipakai || it.test?.nilai_normal_teks || "—"}
+                  </p>
                 </td>
                 {showDelta ? (
                   <td className="px-2.5 py-1.5">

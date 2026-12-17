@@ -81,15 +81,15 @@ export async function cekSip(svc, email) {
   if (!email) return { ok: false, alasan: "Email pengguna tidak diketahui." };
   const staff = await satu(svc, "Staff", { user_email: email, is_deleted: { $ne: true } });
   if (!staff) {
-    return { ok: false, alasan: "Data Pegawai untuk akun ini belum ada — hubungi admin." };
+    return { ok: false, alasan: "Data Pegawai untuk akun ini belum ada. Minta admin menambahkannya di menu Data Pegawai." };
   }
-  if (!staff.no_sip) return { ok: false, alasan: "Nomor SIP belum diisi pada data Staff." };
+  if (!staff.no_sip) return { ok: false, alasan: "Nomor SIP belum diisi di menu Data Pegawai." };
   const sisa = sisaHari(staff.sip_berlaku);
   if (sisa === null) {
-    return { ok: false, alasan: "Masa berlaku SIP belum diisi pada data Staff." };
+    return { ok: false, alasan: "Masa berlaku SIP belum diisi di menu Data Pegawai." };
   }
   if (sisa < 0) {
-    return { ok: false, alasan: `SIP kedaluwarsa ${Math.abs(sisa)} hari — perbarui data Staff.` };
+    return { ok: false, alasan: `SIP kedaluwarsa ${Math.abs(sisa)} hari. Perbarui di menu Data Pegawai.` };
   }
   return {
     ok: true,
