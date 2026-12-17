@@ -46,13 +46,13 @@ export function AppShell({ children }) {
       <aside
         className={cn(
           "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-slate-200 bg-white transition-[width] duration-150 lg:flex",
-          ciut ? "w-16" : "w-60"
+          ciut ? "w-16" : "w-64"
         )}
       >
         <SidebarNav user={user} ciut={ciut} onCiut={gantiCiut} />
       </aside>
 
-      <div className={cn("transition-[padding] duration-150", ciut ? "lg:pl-16" : "lg:pl-60")}>
+      <div className={cn("transition-[padding] duration-150", ciut ? "lg:pl-16" : "lg:pl-64")}>
         <TopBar user={user} onOpenMenu={() => setMenuOpen(true)} />
         <AlarmKritis aktif={canAksesWorklist(user)} />
         <main

@@ -76,10 +76,26 @@ import {
   isAdmin,
 } from "@/lib/roles";
 
+export const GRUP_DEFAULT_TERBUKA = ["Pelayanan Lab", "Kasir & Pembayaran"];
+
 export const NAV_ITEMS = [
   { to: "/", label: "Beranda", icon: LayoutDashboard },
-  { to: "/antrean", label: "Panggil Antrean", icon: Megaphone, visible: canRegister },
-  { to: "/pendaftaran", label: "Pendaftaran Pasien", icon: ClipboardPlus, visible: canRegister },
+
+  // Pelayanan Lab (operasional harian)
+  {
+    to: "/antrean",
+    label: "Panggil Antrean",
+    icon: Megaphone,
+    visible: canRegister,
+    grup: "Pelayanan Lab",
+  },
+  {
+    to: "/pendaftaran",
+    label: "Pendaftaran Pasien",
+    icon: ClipboardPlus,
+    visible: canRegister,
+    grup: "Pelayanan Lab",
+  },
   {
     to: "/kolektif",
     label: "MCU & Kolektif Instansi",
@@ -88,36 +104,59 @@ export const NAV_ITEMS = [
       canRegister(u) ||
       canLihatKasir(u) ||
       ["analis", "validator", "pimpinan", "dokter"].includes(u?.lab_role),
+    grup: "Pelayanan Lab",
   },
-  { to: "/konsul", label: "Konsultasi Dokter", icon: Stethoscope, visible: canKonsul },
   {
-    to: "/surat-sehat",
-    label: "Pengaturan Surat Sehat",
-    icon: FileHeart,
-    visible: (u) => canKonsul(u) || canManageMaster(u),
+    to: "/konsul",
+    label: "Konsultasi Dokter",
+    icon: Stethoscope,
+    visible: canKonsul,
+    grup: "Pelayanan Lab",
   },
-  { to: "/sampling", label: "Sampling", icon: Droplets, visible: canHandleSpecimen },
+  {
+    to: "/sampling",
+    label: "Sampling",
+    icon: Droplets,
+    visible: canHandleSpecimen,
+    grup: "Pelayanan Lab",
+  },
   {
     to: "/penerimaan",
     label: "Penerimaan Spesimen",
     icon: PackageCheck,
     visible: canHandleSpecimen,
+    grup: "Pelayanan Lab",
   },
   {
-    to: "/pengaturan-barcode",
-    label: "Pengaturan Barcode Label",
-    icon: Barcode,
-    visible: canHandleSpecimen,
+    to: "/worklist",
+    label: "Worklist Hasil",
+    icon: ClipboardCheck,
+    visible: canAksesWorklist,
+    grup: "Pelayanan Lab",
   },
-  { to: "/worklist", label: "Worklist Hasil", icon: ClipboardCheck, visible: canAksesWorklist },
-  { to: "/validasi", label: "Validasi Hasil", icon: ShieldCheck, visible: canValidasiHasil },
-  { to: "/order", label: "Daftar Kunjungan", icon: ClipboardList, visible: (u) => !isDokter(u) },
+  {
+    to: "/validasi",
+    label: "Validasi Hasil",
+    icon: ShieldCheck,
+    visible: canValidasiHasil,
+    grup: "Pelayanan Lab",
+  },
+  {
+    to: "/order",
+    label: "Daftar Kunjungan",
+    icon: ClipboardList,
+    visible: (u) => !isDokter(u),
+    grup: "Pelayanan Lab",
+  },
   {
     to: "/serah-hasil",
     label: "Serah Hasil",
     icon: Handshake,
     visible: canSerahHasil,
+    grup: "Pelayanan Lab",
   },
+
+  // Kasir & Pembayaran
   {
     to: "/kasir",
     label: "Kasir",
@@ -167,18 +206,24 @@ export const NAV_ITEMS = [
     visible: isAdmin,
     grup: "Kasir & Pembayaran",
   },
+
+  // Laporan & Kritis
   {
     to: "/rekap-nilai-kritis",
     label: "Rekap Nilai Kritis",
     icon: FileBarChart,
     visible: canLihatRekapKritis,
+    grup: "Laporan & Kritis",
   },
   {
     to: "/laporan-tat",
     label: "Laporan TAT",
     icon: Timer,
     visible: canLihatTat,
+    grup: "Laporan & Kritis",
   },
+
+  // Pemantapan Mutu
   {
     to: "/qc",
     label: "Input QC Harian",
@@ -242,6 +287,8 @@ export const NAV_ITEMS = [
     visible: canLihatMutu,
     grup: "Pemantapan Mutu",
   },
+
+  // Mutu & Keselamatan
   {
     to: "/dasbor-mutu",
     label: "Dasbor Mutu",
@@ -296,13 +343,8 @@ export const NAV_ITEMS = [
     visible: canLihatMutu,
     grup: "Mutu & Keselamatan",
   },
-  { to: "/pasien", label: "Data Pasien", icon: Users },
-  {
-    to: "/pengguna",
-    label: "Pengguna & Peran",
-    icon: UsersRound,
-    visible: canManageUsers,
-  },
+
+  // Fasilitas & SDM
   {
     to: "/alat",
     label: "Daftar Alat",
@@ -338,15 +380,57 @@ export const NAV_ITEMS = [
     visible: canLihatFasilitas,
     grup: "Fasilitas & SDM",
   },
+
+  // Data & Master
+  {
+    to: "/pasien",
+    label: "Data Pasien",
+    icon: Users,
+    grup: "Data & Master",
+  },
   {
     to: "/master-pemeriksaan",
     label: "Master Pemeriksaan",
     icon: FlaskConical,
     visible: (u) => !isDokter(u),
+    grup: "Data & Master",
   },
-  { to: "/paket", label: "Paket Pemeriksaan", icon: Package },
-  { to: "/alasan-penolakan", label: "Alasan Penolakan", icon: Ban, visible: (u) => !isDokter(u) },
-  { to: "/quick-text", label: "Teks Cepat", icon: Zap, visible: isAdmin },
+  {
+    to: "/paket",
+    label: "Paket Pemeriksaan",
+    icon: Package,
+    grup: "Data & Master",
+  },
+  {
+    to: "/alasan-penolakan",
+    label: "Alasan Penolakan",
+    icon: Ban,
+    visible: (u) => !isDokter(u),
+    grup: "Data & Master",
+  },
+  {
+    to: "/quick-text",
+    label: "Teks Cepat",
+    icon: Zap,
+    visible: isAdmin,
+    grup: "Data & Master",
+  },
+  {
+    to: "/surat-sehat",
+    label: "Pengaturan Surat Sehat",
+    icon: FileHeart,
+    visible: (u) => canKonsul(u) || canManageMaster(u),
+    grup: "Data & Master",
+  },
+  {
+    to: "/pengaturan-barcode",
+    label: "Pengaturan Barcode Label",
+    icon: Barcode,
+    visible: canHandleSpecimen,
+    grup: "Data & Master",
+  },
+
+  // Integrasi
   {
     to: "/satusehat",
     label: "Integrasi SATUSEHAT",
@@ -368,8 +452,29 @@ export const NAV_ITEMS = [
     visible: canManagePcare,
     grup: "Integrasi",
   },
-  { to: "/audit-log", label: "Log Audit", icon: ScrollText, visible: canViewAudit },
-  { to: "/pengaturan", label: "Pengaturan", icon: Settings, visible: canManageMaster },
+
+  // Administrasi & Sistem
+  {
+    to: "/pengguna",
+    label: "Pengguna & Peran",
+    icon: UsersRound,
+    visible: canManageUsers,
+    grup: "Administrasi & Sistem",
+  },
+  {
+    to: "/audit-log",
+    label: "Log Audit",
+    icon: ScrollText,
+    visible: canViewAudit,
+    grup: "Administrasi & Sistem",
+  },
+  {
+    to: "/pengaturan",
+    label: "Pengaturan",
+    icon: Settings,
+    visible: canManageMaster,
+    grup: "Administrasi & Sistem",
+  },
 ];
 
 export function navUntuk(user, { terimaOtomatis = false } = {}) {
@@ -377,4 +482,42 @@ export function navUntuk(user, { terimaOtomatis = false } = {}) {
     // Penerimaan dicatat di buku ekspedisi: halaman tinggal untuk tolak, rekap & pemusnahan.
     terimaOtomatis && item.to === "/penerimaan" ? { ...item, label: "Penolakan Spesimen" } : item
   );
+}
+
+/**
+ * Mengelompokkan item navigasi sambil mempertahankan urutan kemunculannya:
+ * mengembalikan array `{ grup: string | null, items: NavItem[] }`.
+ */
+export function kelompokkanNav(items) {
+  const hasil = [];
+  const indeksGrup = new Map();
+  for (const item of items) {
+    const kunci = item.grup ?? null;
+    if (indeksGrup.has(kunci)) {
+      hasil[indeksGrup.get(kunci)].items.push(item);
+    } else {
+      indeksGrup.set(kunci, hasil.length);
+      hasil.push({ grup: kunci, items: [item] });
+    }
+  }
+  return hasil;
+}
+
+/**
+ * Menentukan `item.to` yang paling spesifik cocok dengan `pathname` saat ini
+ * (menghindari `/pengaturan` ikut menyala saat berada di `/pengaturan-barcode`
+ * atau `/kasir` ikut menyala di `/kasir/rekap`).
+ */
+export function ruteAktifUntuk(items, pathname) {
+  let terbaik = null;
+  for (const item of items) {
+    const cocok =
+      item.to === "/"
+        ? pathname === "/"
+        : pathname === item.to || pathname.startsWith(`${item.to}/`);
+    if (cocok && (!terbaik || item.to.length > terbaik.length)) {
+      terbaik = item.to;
+    }
+  }
+  return terbaik;
 }
