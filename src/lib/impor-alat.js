@@ -128,7 +128,13 @@ export function noLabDariSampel(sampel) {
     .trim()
     .toUpperCase();
   const m = /^([A-Z]{2,4}-\d{6}-\d{3,5})/.exec(t);
-  return m ? m[1] : t;
+  if (m) return m[1];
+  // Barcode label ringkas: 261217000201 (angka + nomor tabung) atau 2612170002DAR.
+  const r = /^(\d{6})(\d{4})(?:\d{2}|[A-Z][A-Z0-9-]*)?$/.exec(t);
+  if (r && Number(r[1].slice(2, 4)) >= 1 && Number(r[1].slice(2, 4)) <= 12) {
+    return `LK-${r[1]}-${r[2]}`;
+  }
+  return t;
 }
 
 /** Item order mana yang cocok dengan kode parameter alat (`terpakai`: id item yang sudah diisi). */
