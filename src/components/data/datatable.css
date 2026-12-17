@@ -2,8 +2,8 @@
   --dt-line: #e2e8f0;
   --dt-ink: #0f172a;
   --dt-dim: #64748b;
-  --dt-teal: #0284c7;
-  --dt-teal-deep: #0369a1;
+  --dt-teal: #0369a1;
+  --dt-teal-deep: #075985;
   position: relative;
   border: 1px solid var(--dt-line);
   border-radius: 4px;
@@ -166,7 +166,7 @@
   color: #ffffff;
 }
 
-/* ── Export button + beam ─────────────────────────────────────────────── */
+/* ── Export button ─────────────────────────────────────────────── */
 .dt-export {
   position: relative;
   display: inline-flex;
@@ -187,21 +187,7 @@
 }
 .dt-export:hover { background: var(--dt-teal-deep); border-color: var(--dt-teal-deep); }
 .dt-export svg { width: 14px; height: 14px; }
-.dt-beam {
-  position: absolute;
-  width: 34px;
-  aspect-ratio: 1;
-  offset-path: border-box;
-  offset-distance: 0%;
-  background: linear-gradient(90deg, #5eead4 0%, #38bdf8 50%, #5eead4 100%);
-  filter: blur(5px);
-  opacity: 0.7;
-  animation: dt-beam-run 5s linear infinite;
-  pointer-events: none;
-  z-index: 0;
-}
 .dt-export > span { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; }
-@keyframes dt-beam-run { to { offset-distance: 100%; } }
 
 /* ── Bulk bar ─────────────────────────────────────────────────────────── */
 .dt-bulk {
