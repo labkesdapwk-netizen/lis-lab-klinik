@@ -27,6 +27,12 @@ export async function serahkanHasil(base44, data) {
     throw new Error("Jenis identitas tidak dikenal.");
   }
 
+  const identitasPenerima =
+    data.hubungan === "pasien_sendiri" ? "" : String(data.identitas_penerima || "").trim();
+  if (data.hubungan === "keluarga" && !identitasPenerima) {
+    throw new Error("No. identitas penerima wajib diisi bila hasil diambil keluarga.");
+  }
+
   const sudah = daftar(
     await svc.entities.Handover.filter(
       { order_id: order.id, is_deleted: { $ne: true } },
@@ -48,6 +54,7 @@ export async function serahkanHasil(base44, data) {
       hubungan: data.hubungan,
       identitas_dicek: dicek,
       media: data.media,
+      identitas_penerima: identitasPenerima,
       penyerah_email: me.email,
       waktu_serah: now,
       catatan: String(data.catatan || "").trim(),

@@ -226,7 +226,7 @@ export function DataTable({
                   return (
                     <th
                       key={c.key}
-                      className={cn("dt-th", align)}
+                      className={cn("dt-th", align, c.className)}
                       style={c.width ? { width: c.width } : undefined}
                       aria-sort={
                         sorted ? (sortDir === "asc" ? "ascending" : "descending") : undefined
@@ -274,7 +274,8 @@ export function DataTable({
                         className={cn(
                           c.align === "right" && "dt-cell-right",
                           c.align === "center" && "dt-cell-center",
-                          c.numeric && "dt-mono"
+                          c.numeric && "dt-mono",
+                          c.className
                         )}
                       >
                         {c.render ? c.render(row) : (row[c.key] ?? "—")}

@@ -48,6 +48,53 @@ function cocokCari(q, ...nilai) {
   );
 }
 
+const SARING_STATUS = [
+  ["semua", "Semua"],
+  ["siap", "Siap diserahkan"],
+  ["sebagian", "Sebagian selesai"],
+];
+
+function cocokStatus(o, saring) {
+  if (saring === "siap") return o.status === "selesai";
+  if (saring === "sebagian") return o.status !== "selesai";
+  return true;
+}
+
+/** Chip pilihan tunggal; gaya sama dengan chip saring di Validasi Hasil. */
+function ChipPilihan({ label, pilihan, nilai, onPilih, jumlah }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
+      {pilihan.map(([v, l]) => (
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={nilai === v}
+          onClick={() => onPilih(v)}
+          className={cn(
+            "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold",
+            nilai === v
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border bg-card text-foreground hover:bg-muted"
+          )}
+        >
+          {l}
+          {jumlah?.[v] != null ? (
+            <span
+              className={cn(
+                "tnum rounded-full px-1.5 text-[11px]",
+                nilai === v ? "bg-white/20" : "bg-muted"
+              )}
+            >
+              {jumlah[v]}
+            </span>
+          ) : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const TAMPILAN = [
   ["belum", "Belum diserahkan"],
   ["sudah", "Sudah diserahkan"],
@@ -64,6 +111,7 @@ function SerahHasilPage() {
   const [riwayat, setRiwayat] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cari, setCari] = useState("");
+  const [saring, setSaring] = useState("semua");
   const [serahOrder, setSerahOrder] = useState(null);
 
   // Belum diserahkan: semua yang menunggu, tanpa batas tanggal, supaya hasil lama tidak terlupa.
@@ -111,8 +159,11 @@ function SerahHasilPage() {
 
   const q = cari.trim().toLowerCase();
   const rowsBelum = useMemo(
-    () => (q ? orders.filter((o) => cocokCari(q, o.no_lab, o.nama_pasien, o.no_rm)) : orders),
-    [orders, q]
+    () =>
+      orders.filter(
+        (o) => cocokStatus(o, saring) && (!q || cocokCari(q, o.no_lab, o.nama_pasien, o.no_rm))
+      ),
+    [orders, q, saring]
   );
   const rowsSudah = useMemo(
     () =>
@@ -167,6 +218,7 @@ function SerahHasilPage() {
     },
     {
       key: "bagian",
+      className: "hidden lg:table-cell",
       header: "Pemeriksaan",
       render: (r) => (
         <div>
@@ -177,7 +229,12 @@ function SerahHasilPage() {
         </div>
       ),
     },
-    { key: "pengirim_nama", header: "Pengirim", render: (r) => r.pengirim_nama || "—" },
+    {
+      key: "pengirim_nama",
+      header: "Pengirim",
+      className: "hidden lg:table-cell",
+      render: (r) => r.pengirim_nama || "—",
+    },
     {
       key: "status_bayar",
       header: "Bayar",
@@ -261,11 +318,21 @@ function SerahHasilPage() {
       render: (r) => (
         <div>
           <p className="font-semibold">{r.diserahkan_ke || "—"}</p>
-          <p className="text-[11px] text-muted-foreground">{labelHubungan(r.hubungan)}</p>
+          <p className="text-[11px] text-muted-foreground">
+            {labelHubungan(r.hubungan)}
+            {r.identitas_penerima ? (
+              <span className="tnum"> · ID {r.identitas_penerima}</span>
+            ) : null}
+          </p>
         </div>
       ),
     },
-    { key: "media", header: "Media", render: (r) => labelMediaSerah(r.media) },
+    {
+      key: "media",
+      header: "Media",
+      className: "hidden md:table-cell",
+      render: (r) => labelMediaSerah(r.media),
+    },
     {
       key: "waktu_serah",
       header: "Waktu serah",
@@ -278,6 +345,7 @@ function SerahHasilPage() {
     },
     {
       key: "penyerah_email",
+      className: "hidden lg:table-cell",
       header: "Petugas",
       render: (r) => <span className="text-[12px]">{r.penyerah_email || "—"}</span>,
     },
@@ -300,39 +368,28 @@ function SerahHasilPage() {
       />
 
       <div className="mb-3 flex flex-wrap items-end gap-2 rounded border border-border bg-card p-2">
-        <div role="radiogroup" aria-label="Tampilan" className="flex flex-wrap gap-1.5 pb-0.5">
-          {TAMPILAN.map(([v, l]) => (
-            <button
-              key={v}
-              type="button"
-              role="radio"
-              aria-checked={tampilan === v}
-              onClick={() => setTampilan(v)}
-              className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold",
-                tampilan === v
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-foreground hover:bg-muted"
-              )}
-            >
-              {l}
-              {v === "belum" ? (
-                <span
-                  className={cn(
-                    "tnum rounded-full px-1.5 text-[11px]",
-                    tampilan === v ? "bg-white/20" : "bg-muted"
-                  )}
-                >
-                  {orders.length}
-                </span>
-              ) : null}
-            </button>
-          ))}
-        </div>
+        <ChipPilihan
+          label="Tampilan"
+          pilihan={TAMPILAN}
+          nilai={tampilan}
+          onPilih={setTampilan}
+          jumlah={{ belum: orders.length }}
+        />
         {belum ? (
-          <p className="ml-auto pb-1 text-[11px] text-muted-foreground">
-            Semua hasil yang belum diambil ditampilkan, dari yang paling lama menunggu
-          </p>
+          <>
+            <span className="hidden h-8 w-px bg-border sm:block" aria-hidden="true" />
+            <ChipPilihan
+              label="Saring status"
+              pilihan={SARING_STATUS}
+              nilai={saring}
+              onPilih={setSaring}
+              jumlah={{
+                semua: orders.length,
+                siap: orders.filter((o) => cocokStatus(o, "siap")).length,
+                sebagian: orders.filter((o) => cocokStatus(o, "sebagian")).length,
+              }}
+            />
+          </>
         ) : (
           <>
             <Field label="Diserahkan dari" className="w-[140px]">
