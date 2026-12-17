@@ -787,7 +787,7 @@ function SamplingPage() {
 
       {hasil ? (
         <PrintArea aktif={!!cetak} page="50mm 25mm" onSelesai={() => setCetak(null)}>
-          <LabelPrint order={hasil.order} specimens={cetak || []} />
+          <LabelPrint order={hasil.order} specimens={cetak || []} semua={hasil.specimens} />
         </PrintArea>
       ) : null}
     </div>

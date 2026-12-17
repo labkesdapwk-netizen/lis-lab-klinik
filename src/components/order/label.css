@@ -2,7 +2,9 @@
   background: #ffffff;
 }
 
+/* Label 50 × 25 mm (Zebra ZD230, 203 dpi = 8 dot/mm). Ukuran fisik dalam mm. */
 .lbl {
+  position: relative;
   width: 50mm;
   height: 25mm;
   box-sizing: border-box;
@@ -15,6 +17,14 @@
   color: #000000;
   page-break-after: always;
   break-after: page;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+/* Beberapa lembar label berurutan (cetak varian uji): tiap lembar mulai di label baru. */
+.label-sheet + .label-sheet {
+  break-before: page;
+  page-break-before: always;
 }
 
 .lbl:last-child {
@@ -27,15 +37,19 @@
   align-items: center;
   justify-content: space-between;
   gap: 1mm;
+  min-width: 0;
 }
 
-.lbl-no {
-  font: 700 8.5pt/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-  letter-spacing: 0.1pt;
+.lbl-nama {
+  min-width: 0;
+  font: 700 8pt/1.1 sans-serif;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .lbl-cito {
+  flex-shrink: 0;
   font: 700 6pt/1 sans-serif;
   color: #ffffff;
   background: #000000;
@@ -43,26 +57,31 @@
   border-radius: 0.6mm;
 }
 
-.lbl-bc {
-  display: block;
-  width: calc(100% + 3.6mm);
+/* Pembungkus selebar label penuh (meniadakan padding) supaya posisi barcode dihitung
+   dari tepi kiri label dalam kelipatan dot; sisanya putih = zona sepi ≥ 3 mm. */
+.lbl-bc-wrap {
   margin: 0 -1.8mm;
-  height: 8.5mm;
+  width: 50mm;
+  box-sizing: border-box;
+  line-height: 0;
+  background: #ffffff;
+}
+
+.lbl-bc-wrap svg {
+  shape-rendering: crispEdges;
+  image-rendering: pixelated;
 }
 
 .lbl-kode {
   margin: 0;
   text-align: center;
-  font: 6pt/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-  letter-spacing: 0.4pt;
-}
-
-.lbl-nama {
-  margin: 0;
-  font: 700 8pt/1.1 sans-serif;
+  font:
+    700 7pt/1.1 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  letter-spacing: 0.3pt;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .lbl-meta {
@@ -71,6 +90,11 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Barcode 15 mm: baris tgl lahir/JK disembunyikan agar label tetap 25 mm. */
+.lbl-tinggi .lbl-meta {
+  display: none;
 }
 
 /* Bingkai hanya di pratinjau layar: garis hitam yang tercetak di dekat barcode

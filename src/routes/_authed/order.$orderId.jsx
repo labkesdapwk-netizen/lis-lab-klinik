@@ -586,7 +586,7 @@ function OrderDetail() {
       />
 
       <PrintArea aktif={!!cetakLabel} page="50mm 25mm" onSelesai={() => setCetakLabel(null)}>
-        <LabelPrint order={order} specimens={cetakLabel || []} />
+        <LabelPrint order={order} specimens={cetakLabel || []} semua={specimens} />
       </PrintArea>
 
       <PrintArea aktif={cetakKonsen} page="A4" onSelesai={() => setCetakKonsen(false)}>
