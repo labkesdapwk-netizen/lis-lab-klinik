@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, Plus } from "lucide-react";
+import { AlertTriangle, Plus, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTable } from "@/components/data/DataTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -17,6 +17,47 @@ import { metaPcare } from "@/lib/pcare";
 import { metaStatusPcare } from "@/lib/pcare-bridging";
 import { namaBersapaan } from "@/lib/pasien";
 import { SUMBER_PERMINTAAN, metaSumber } from "@/lib/konsul";
+import { cn } from "@/lib/utils";
+
+// Order yang alurnya belum tuntas (untuk mode "Belum selesai").
+const STATUS_TUNTAS = ["selesai", "diserahkan", "batal"];
+
+const PRESET_TANGGAL = [
+  ["hari", "Hari ini", 0],
+  ["7", "7 hari", -6],
+  ["30", "30 hari", -29],
+];
+
+function Chip({ aktif, onClick, children, ...rest }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold",
+        aktif
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-border bg-card text-foreground hover:bg-muted"
+      )}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Satu label penjamin (BPJS/FKTP) dengan rincian di title, agar sel tidak penuh label. */
+function LabelPenjamin({ order: r }) {
+  if (r.penjamin === "fktp_mitra") return <StatusBadge tone="orange">FKTP mitra</StatusBadge>;
+  if (r.penjamin !== "bpjs") return null;
+  const kirim = metaStatusPcare(r.pcare_status);
+  const cek = metaPcare(r.pcare_cek_status);
+  return (
+    <span title={`BPJS · cek peserta: ${cek.label} · PCare: ${kirim.label}`}>
+      <StatusBadge tone={kirim.tone}>BPJS · {kirim.label}</StatusBadge>
+    </span>
+  );
+}
 
 export const Route = createFileRoute("/_authed/order/")({
   component: OrderPage,
@@ -34,6 +75,7 @@ function OrderPage() {
   const boleh = canRegister(user);
   const navigate = useNavigate();
 
+  const [mode, setMode] = useState("tanggal");
   const [from, setFrom] = useState(() => geser(tanggalJakarta(), -6));
   const [to, setTo] = useState(() => tanggalJakarta());
   const [status, setStatus] = useState("all");
@@ -50,7 +92,9 @@ function OrderPage() {
     try {
       const daftar = await daftarAktif(
         "Order",
-        { tgl_order: { $gte: from, $lte: to } },
+        mode === "aktif"
+          ? { status: { $nin: STATUS_TUNTAS } }
+          : { tgl_order: { $gte: from, $lte: to } },
         { sort: "-tgl_permintaan", limit: 500 }
       );
       setRows(daftar);
@@ -73,7 +117,7 @@ function OrderPage() {
     } finally {
       setLoading(false);
     }
-  }, [from, to]);
+  }, [mode, from, to]);
 
   useEffect(() => {
     muat();
@@ -109,6 +153,26 @@ function OrderPage() {
       .sort(urutkanOrder);
   }, [rows, status, prioritas, bagian, sumber, q]);
 
+  const adaSaring =
+    status !== "all" || prioritas !== "all" || bagian !== "all" || sumber !== "all" || !!q.trim();
+  function resetSaring() {
+    setStatus("all");
+    setPrioritas("all");
+    setBagian("all");
+    setSumber("all");
+    setQ("");
+  }
+  const hariIni = tanggalJakarta();
+  const presetAktif =
+    mode === "tanggal" && to === hariIni
+      ? PRESET_TANGGAL.find(([, , h]) => from === geser(hariIni, h))?.[0]
+      : null;
+  function pilihPreset(h) {
+    setMode("tanggal");
+    setFrom(geser(hariIni, h));
+    setTo(hariIni);
+  }
+
   const jumlahCito = useMemo(() => tampil.filter((o) => o.prioritas === "cito").length, [tampil]);
 
   const perluUlang = useMemo(
@@ -123,11 +187,15 @@ function OrderPage() {
       sortable: true,
       sortValue: (r) => r.no_lab,
       render: (r) => (
-        <div className="space-y-0.5">
-          <p className="tnum font-semibold">{r.no_lab}</p>
-          {r.prioritas === "cito" ? <StatusBadge tone="red">Cito</StatusBadge> : null}
+        <div className="space-y-1">
+          <p className="flex items-center gap-1.5 whitespace-nowrap">
+            <span className="tnum font-semibold">{r.no_lab}</span>
+            {r.prioritas === "cito" ? <StatusBadge tone="red">Cito</StatusBadge> : null}
+          </p>
           {kritisBelum.has(r.id) ? (
-            <StatusBadge tone="red">Kritis belum dilapor</StatusBadge>
+            <span className="block whitespace-nowrap">
+              <StatusBadge tone="red">Kritis belum dilapor</StatusBadge>
+            </span>
           ) : null}
         </div>
       ),
@@ -147,18 +215,23 @@ function OrderPage() {
     {
       key: "tgl_permintaan",
       header: "Permintaan",
+      className: "hidden md:table-cell",
       sortable: true,
       sortValue: (r) => r.tgl_permintaan,
-      render: (r) => <span className="tnum">{formatTanggalWaktu(r.tgl_permintaan)}</span>,
+      render: (r) => (
+        <span className="tnum whitespace-nowrap">{formatTanggalWaktu(r.tgl_permintaan)}</span>
+      ),
     },
     {
       key: "bagian",
       header: "Bagian",
-      render: (r) => <span className="block max-w-[180px] truncate">{r.bagian || "—"}</span>,
+      className: "hidden lg:table-cell",
+      render: (r) => <span className="block max-w-[150px] truncate">{r.bagian || "—"}</span>,
     },
     {
       key: "jumlah_tes",
       header: "Tes",
+      className: "hidden 2xl:table-cell",
       width: 56,
       align: "right",
       numeric: true,
@@ -167,6 +240,7 @@ function OrderPage() {
     {
       key: "sumber_permintaan",
       header: "Sumber",
+      className: "hidden 2xl:table-cell",
       render: (r) => {
         const s = metaSumber(r.sumber_permintaan);
         return <StatusBadge tone={s.tone}>{s.label}</StatusBadge>;
@@ -180,34 +254,41 @@ function OrderPage() {
       render: (r) => {
         const m = metaOrder(r.status);
         return (
-          <div className="flex flex-wrap gap-1">
-            <StatusBadge tone={m.tone}>{m.label}</StatusBadge>
-            {r.hasil_sebagian ? <StatusBadge tone="yellow">Sebagian selesai</StatusBadge> : null}
-            {r.status_bayar ? (
-              <StatusBadge tone={metaBayar(r.status_bayar).tone}>
-                {metaBayar(r.status_bayar).label}
-              </StatusBadge>
-            ) : null}
-            {r.penjamin === "fktp_mitra" ? (
-              <StatusBadge tone="orange">FKTP mitra</StatusBadge>
-            ) : null}
-            {r.penjamin === "bpjs" ? (
-              <StatusBadge tone={metaPcare(r.pcare_cek_status).tone}>
-                {metaPcare(r.pcare_cek_status).label}
-              </StatusBadge>
-            ) : null}
-            {r.penjamin === "bpjs" ? (
-              <StatusBadge tone={metaStatusPcare(r.pcare_status).tone}>
-                {metaStatusPcare(r.pcare_status).label}
-              </StatusBadge>
+          <div className="flex flex-col items-start gap-1">
+            <span className="whitespace-nowrap">
+              <StatusBadge tone={m.tone}>{m.label}</StatusBadge>
+            </span>
+            {r.hasil_sebagian ? (
+              <span className="whitespace-nowrap">
+                <StatusBadge tone="yellow">Sebagian selesai</StatusBadge>
+              </span>
             ) : null}
           </div>
         );
       },
     },
     {
+      key: "status_bayar",
+      header: "Bayar",
+      sortable: true,
+      sortValue: (r) => r.status_bayar || "",
+      render: (r) => (
+        <div className="flex flex-col items-start gap-1 whitespace-nowrap">
+          {r.status_bayar ? (
+            <StatusBadge tone={metaBayar(r.status_bayar).tone}>
+              {metaBayar(r.status_bayar).label}
+            </StatusBadge>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          )}
+          <LabelPenjamin order={r} />
+        </div>
+      ),
+    },
+    {
       key: "pengirim_nama",
       header: "Pengirim",
+      className: "hidden lg:table-cell",
       render: (r) => (
         <div className="min-w-0">
           <p className="truncate">{r.pengirim_nama || "—"}</p>
@@ -236,79 +317,118 @@ function OrderPage() {
         }
       />
 
-      <div className="mb-3 flex flex-wrap items-end gap-2 rounded border border-border bg-card p-2">
-        <Field label="Dari tanggal" className="w-[140px]">
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </Field>
-        <Field label="Sampai" className="w-[140px]">
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        </Field>
-        <Field label="Status" className="w-[150px]">
-          <select
-            className="h-9 w-full rounded border border-input bg-white px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            <option value="all">Semua status</option>
-            {ORDER_STATUS.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
+      <div className="mb-3 space-y-2 rounded border border-border bg-card p-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div role="group" aria-label="Rentang cepat" className="flex flex-wrap gap-1.5">
+            {PRESET_TANGGAL.map(([k, l, h]) => (
+              <Chip
+                key={k}
+                aktif={presetAktif === k}
+                aria-pressed={presetAktif === k}
+                onClick={() => pilihPreset(h)}
+              >
+                {l}
+              </Chip>
             ))}
-          </select>
-        </Field>
-        <Field label="Prioritas" className="w-[120px]">
-          <select
-            className="h-9 w-full rounded border border-input bg-white px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"
-            value={prioritas}
-            onChange={(e) => setPrioritas(e.target.value)}
-          >
-            <option value="all">Semua</option>
-            <option value="cito">Cito</option>
-            <option value="rutin">Rutin</option>
-          </select>
-        </Field>
-        <Field label="Bagian" className="w-[170px]">
-          <select
-            className="h-9 w-full rounded border border-input bg-white px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"
-            value={bagian}
-            onChange={(e) => setBagian(e.target.value)}
-          >
-            <option value="all">Semua bagian</option>
-            {opsiBagian.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Sumber permintaan" className="w-[180px]">
-          <select
-            className="h-9 w-full rounded border border-input bg-white px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"
-            value={sumber}
-            onChange={(e) => setSumber(e.target.value)}
-          >
-            <option value="all">Semua sumber</option>
-            {SUMBER_PERMINTAAN.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <p className="ml-auto pb-1 text-[11px] text-muted-foreground">
-          {tampil.length} order · {jumlahCito} cito
-          {perluUlang ? (
-            <span className="ml-1 font-semibold text-red-700">
-              · {perluUlang} perlu sampel ulang
-            </span>
+            <Chip
+              aktif={mode === "aktif"}
+              aria-pressed={mode === "aktif"}
+              title="Semua order yang belum selesai, tanpa batas tanggal"
+              onClick={() => setMode((m) => (m === "aktif" ? "tanggal" : "aktif"))}
+            >
+              Belum selesai
+            </Chip>
+          </div>
+          {adaSaring ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="ml-auto h-8 gap-1.5 text-[12px]"
+              onClick={resetSaring}
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Reset saring
+            </Button>
           ) : null}
-          {kritisBelum.size ? (
-            <span className="ml-1 font-semibold text-red-700">
-              · {kritisBelum.size} kritis belum dilapor
-            </span>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          {mode === "tanggal" ? (
+            <>
+              <Field label="Dari tanggal" className="w-[140px]">
+                <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+              </Field>
+              <Field label="Sampai" className="w-[140px]">
+                <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+              </Field>
+            </>
           ) : null}
-        </p>
+          <Field label="Status" className="w-[150px]">
+            <select
+              className="h-9 w-full rounded border border-input bg-white px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+            >
+              <option value="all">Semua status</option>
+              {ORDER_STATUS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Prioritas" className="w-[120px]">
+            <select
+              className="h-9 w-full rounded border border-input bg-white px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"
+              value={prioritas}
+              onChange={(e) => setPrioritas(e.target.value)}
+            >
+              <option value="all">Semua</option>
+              <option value="cito">Cito</option>
+              <option value="rutin">Rutin</option>
+            </select>
+          </Field>
+          <Field label="Bagian" className="w-[170px]">
+            <select
+              className="h-9 w-full rounded border border-input bg-white px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"
+              value={bagian}
+              onChange={(e) => setBagian(e.target.value)}
+            >
+              <option value="all">Semua bagian</option>
+              {opsiBagian.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Sumber permintaan" className="w-[180px]">
+            <select
+              className="h-9 w-full rounded border border-input bg-white px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"
+              value={sumber}
+              onChange={(e) => setSumber(e.target.value)}
+            >
+              <option value="all">Semua sumber</option>
+              {SUMBER_PERMINTAAN.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <p className="ml-auto pb-1 text-[11px] text-muted-foreground">
+            {tampil.length} order · {jumlahCito} cito
+            {perluUlang ? (
+              <span className="ml-1 font-semibold text-red-700">
+                · {perluUlang} perlu sampel ulang
+              </span>
+            ) : null}
+            {kritisBelum.size ? (
+              <span className="ml-1 font-semibold text-red-700">
+                · {kritisBelum.size} kritis belum dilapor
+              </span>
+            ) : null}
+          </p>
+        </div>
       </div>
 
       {perluUlang ? (
@@ -323,7 +443,11 @@ function OrderPage() {
 
       <DataTable
         title="Order laboratorium"
-        meta={`${tampil.length} order pada rentang tanggal terpilih`}
+        meta={
+          mode === "aktif"
+            ? `${tampil.length} order belum selesai (semua tanggal)`
+            : `${tampil.length} order pada rentang tanggal terpilih`
+        }
         search={q}
         onSearchChange={setQ}
         searchPlaceholder="Cari no. lab, nama, no. RM…"
