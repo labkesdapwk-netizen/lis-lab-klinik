@@ -1,18 +1,27 @@
 // Helper worklist hasil: singkatan bagian, ringkasan pemeriksaan, progres per bagian, TAT.
 
 export const BAGIAN = [
-  { nama: "Hematologi", kode: "HEM" },
-  { nama: "Kimia Klinik", kode: "KK" },
-  { nama: "Urinalisis", kode: "URI" },
-  { nama: "Feses", kode: "FES" },
-  { nama: "Imunoserologi", kode: "IMS" },
-  { nama: "Molekuler", kode: "MOL" },
-  { nama: "Mikrobiologi", kode: "MIK" },
-  { nama: "Toksikologi", kode: "TOK" },
-  { nama: "Pemeriksaan Umum", kode: "PU" },
+  { nama: "Hematologi", kode: "HEM", singkat: "Hema" },
+  { nama: "Kimia Klinik", kode: "KK", singkat: "Kimia" },
+  { nama: "Urinalisis", kode: "URI", singkat: "Urin" },
+  { nama: "Feses", kode: "FES", singkat: "Feses" },
+  { nama: "Imunoserologi", kode: "IMS", singkat: "Imuno" },
+  { nama: "Molekuler", kode: "MOL", singkat: "Molek" },
+  { nama: "Mikrobiologi", kode: "MIK", singkat: "Mikro" },
+  { nama: "Toksikologi", kode: "TOK", singkat: "Toksik" },
+  { nama: "Pemeriksaan Umum", kode: "PU", singkat: "Umum" },
 ];
 
 const URUT_BAGIAN = new Map(BAGIAN.map((b, i) => [b.nama, i]));
+
+/** Nama pendek bagian untuk chip (mis. "Kimia", "Umum"); bagian tak dikenal memakai kata pertama. */
+export function singkatBagian(nama) {
+  const b = BAGIAN.find((x) => x.nama === nama);
+  if (b) return b.singkat;
+  return String(nama || "—")
+    .split(/\s+/)[0]
+    .slice(0, 8);
+}
 
 export function kodeBagian(nama) {
   const b = BAGIAN.find((x) => x.nama === nama);
@@ -69,7 +78,15 @@ export function progresBagian(items, hasilMap) {
   const per = new Map();
   for (const i of items) {
     const k = i.bagian || "Lainnya";
-    if (!per.has(k)) per.set(k, { bagian: k, kode: kodeBagian(k), terisi: 0, total: 0, valid: 0 });
+    if (!per.has(k))
+      per.set(k, {
+        bagian: k,
+        kode: kodeBagian(k),
+        singkat: singkatBagian(k),
+        terisi: 0,
+        total: 0,
+        valid: 0,
+      });
     const p = per.get(k);
     const h = hasilMap.get(i.id);
     p.total += 1;
@@ -123,9 +140,9 @@ export function teksDurasi(menit) {
 export const TAB_WORKLIST = [
   { key: "perlu", label: "Perlu dikerjakan" },
   { key: "belum", label: "Belum diisi" },
-  { key: "diperiksa", label: "Menunggu verifikasi" },
-  { key: "diverifikasi", label: "Menunggu validasi" },
-  { key: "selesai", label: "Selesai divalidasi" },
+  { key: "diperiksa", label: "Perlu verifikasi" },
+  { key: "diverifikasi", label: "Perlu validasi" },
+  { key: "selesai", label: "Selesai" },
   { key: "all", label: "Semua" },
 ];
 

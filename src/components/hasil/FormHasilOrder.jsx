@@ -140,7 +140,7 @@ export function FormHasilOrder({ orderId, onChanged }) {
       const adaNilai = kualitatif ? String(v.teks || "").trim() : String(v.angka ?? "").trim();
       if (!adaNilai) continue;
       if (!kualitatif && diLuarLinearitas(it.test, v.angka) && !String(v.catatan || "").trim()) {
-        galat[it.id] = "Di luar batas linearitas — isi catatan (mis. pengenceran).";
+        galat[it.id] = "Di luar batas linearitas. Isi catatan, mis. pengenceran.";
         continue;
       }
       kirim.push({
@@ -158,6 +158,8 @@ export function FormHasilOrder({ orderId, onChanged }) {
 
   // Hasil yang akan ikut diverifikasi: yang sudah tersimpan (diperiksa) + yang baru diisi.
   const { kirim: kirimSekarang } = data ? kumpulkan() : { kirim: [] };
+  // Semua hasil sudah diverifikasi/divalidasi: tidak ada yang bisa disimpan lagi
+  const adaYangBisaDiubah = (data?.items || []).some((it) => bisaUbah(it));
   const bisaVerifikasi = bolehInput && (ringkas.diperiksa > 0 || kirimSekarang.length > 0);
 
   async function simpanSemua() {
@@ -211,7 +213,7 @@ export function FormHasilOrder({ orderId, onChanged }) {
       if (isKritis) {
         daftar.push({
           jenis: "Nilai kritis",
-          teks: `${nama}: ${kualitatif ? teks : angka} — laporkan ke klinisi setelah validasi.`,
+          teks: `${nama}: ${kualitatif ? teks : angka}. Laporkan ke klinisi setelah validasi.`,
           merah: true,
         });
       }
@@ -222,14 +224,14 @@ export function FormHasilOrder({ orderId, onChanged }) {
             jenis: "Delta check",
             teks: `${nama}: ${angka} vs sebelumnya ${it.sebelumnya.nilai_angka} (${
               persen > 0 ? "+" : ""
-            }${Math.round(persen)}%) — pastikan identitas & spesimen benar.`,
+            }${Math.round(persen)}%). Pastikan identitas & spesimen benar.`,
           });
         }
       }
       if (!kualitatif && diLuarLinearitas(it.test, angka)) {
         daftar.push({
           jenis: "Linearitas",
-          teks: `${nama}: ${angka} di luar batas linearitas alat — pastikan pengenceran tercatat.`,
+          teks: `${nama}: ${angka} di luar batas linearitas alat. Pastikan pengenceran tercatat.`,
         });
       }
     }
@@ -398,8 +400,13 @@ export function FormHasilOrder({ orderId, onChanged }) {
           <Button
             size="sm"
             className="h-8 gap-1.5 text-[12px]"
-            disabled={saving}
+            disabled={saving || !adaYangBisaDiubah}
             onClick={simpanSemua}
+            title={
+              adaYangBisaDiubah
+                ? undefined
+                : "Semua hasil sudah diverifikasi atau divalidasi, jadi tidak bisa diubah di sini."
+            }
           >
             {saving ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -433,8 +440,9 @@ export function FormHasilOrder({ orderId, onChanged }) {
         ) : null}
 
         <p className="text-[11px] text-muted-foreground">
-          Hasil tersimpan berstatus diperiksa. Verifikasi boleh per bagian (mis. kimia dulu,
-          mikrobiologi menyusul); validasi oleh validator dengan SIP berlaku.
+          {bolehInput && !adaYangBisaDiubah
+            ? "Semua hasil sudah diverifikasi atau divalidasi, jadi tidak bisa diubah di sini."
+            : "Hasil tersimpan berstatus diperiksa. Verifikasi boleh per bagian, validasi oleh validator ber-SIP."}
         </p>
       </div>
 
