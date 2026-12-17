@@ -6,15 +6,18 @@ import { Input, Select } from "@/components/common/Field";
  * Pilihan alat dari inventaris (Instrument aktif).
  * Nilai tetap disimpan sebagai teks; nilai lama yang tidak ada di daftar tetap ditampilkan.
  */
-export function PilihAlat({ value, onChange, instruments = [], compact = false, disabled }) {
+export function PilihAlat({
+  value,
+  onChange,
+  instruments = [],
+  compact = false,
+  disabled,
+  ariaLabel,
+}) {
   const [manual, setManual] = useState(false);
 
   const nama = [
-    ...new Set(
-      instruments
-        .map((i) => String(i.nama_alat || "").trim())
-        .filter(Boolean)
-    ),
+    ...new Set(instruments.map((i) => String(i.nama_alat || "").trim()).filter(Boolean)),
   ];
   const opsi = value && !nama.includes(value) ? [...nama, value] : nama;
 
@@ -24,6 +27,7 @@ export function PilihAlat({ value, onChange, instruments = [], compact = false, 
         value={value || ""}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
+        aria-label={ariaLabel}
         className="h-7 w-full min-w-[70px] rounded border border-input bg-white px-1 text-[11px] focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-muted"
       >
         <option value="">Alat</option>
@@ -58,11 +62,7 @@ export function PilihAlat({ value, onChange, instruments = [], compact = false, 
 
   return (
     <div className="flex gap-1">
-      <Select
-        value={value || ""}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-      >
+      <Select value={value || ""} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         <option value="">— Pilih alat —</option>
         {opsi.map((n) => (
           <option key={n} value={n}>

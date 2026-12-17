@@ -65,6 +65,19 @@ export function BarisInput({
     rujukan: item.rujukan,
     kritis: item.kritis,
   });
+  // Pratinjau penanda: kosong → "—"; angka tanpa nilai rujukan → "Tanpa rujukan" (bukan "Normal").
+  const kosong = kualitatif
+    ? !String(nilai.teks ?? "").trim()
+    : nilai.angka === null || nilai.angka === undefined || nilai.angka === "";
+  const adaRujukan =
+    item.rujukan &&
+    ((item.rujukan.nilai_bawah !== null && item.rujukan.nilai_bawah !== undefined) ||
+      (item.rujukan.nilai_atas !== null && item.rujukan.nilai_atas !== undefined));
+  const flagPratinjau = kosong
+    ? null
+    : !kualitatif && !adaRujukan && preview.flag === "N"
+      ? "Tanpa rujukan"
+      : preview.flag;
 
   return (
     <tr className="border-b border-border align-top last:border-0">
@@ -108,6 +121,7 @@ export function BarisInput({
               value={nilai.teks || ""}
               disabled={disabled}
               onChange={(e) => onChange({ teks: e.target.value })}
+              aria-label={`${opsi.length ? "Ketik manual hasil" : "Hasil"} ${item.test_nama}`}
               placeholder={opsi.length ? "Atau ketik manual" : "Nilai / pilih cepat"}
               className="h-8 w-full min-w-[130px] rounded border border-input bg-white px-2 text-[12px] font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-muted"
             />
@@ -121,6 +135,7 @@ export function BarisInput({
               value={nilai.angka ?? ""}
               disabled={disabled}
               onChange={(e) => onChange({ angka: e.target.value })}
+              aria-label={`Hasil ${item.test_nama}${item.test?.satuan ? ` (${item.test.satuan})` : ""}`}
               placeholder="0"
               className="tnum h-8 w-full min-w-[90px] rounded border border-input bg-white px-2 text-[12px] font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-muted"
             />
@@ -149,7 +164,7 @@ export function BarisInput({
         ) : null}
 
         <div className="mt-1 flex items-center gap-1">
-          <FlagBadge flag={item.hasil?.status === "divalidasi" ? item.hasil.flag : preview.flag} />
+          <FlagBadge flag={item.hasil?.status === "divalidasi" ? item.hasil.flag : flagPratinjau} />
           {item.hasil ? <span className="text-[10px] text-muted-foreground">tersimpan</span> : null}
           {!item.hasil &&
           kualitatif &&
@@ -193,6 +208,7 @@ export function BarisInput({
           value={nilai.catatan || ""}
           disabled={disabled}
           onChange={(v) => onChange({ catatan: v })}
+          aria-label={`Catatan ${item.test_nama}`}
           placeholder="Catatan (mis. pengenceran)"
           inputClassName="h-7 w-full min-w-[150px] rounded border border-input bg-white px-2 text-[11px] focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-muted"
         />
@@ -203,6 +219,7 @@ export function BarisInput({
               value={nilai.alat || ""}
               disabled={disabled}
               instruments={instruments}
+              ariaLabel={`Alat untuk ${item.test_nama}`}
               onChange={(v) => onChange({ alat: v })}
             />
           </div>
@@ -211,6 +228,7 @@ export function BarisInput({
               value={lotTersimpan}
               disabled={disabled}
               onChange={(e) => onChange({ lot_reagen: e.target.value })}
+              aria-label={`Lot reagen ${item.test_nama}`}
               className="h-7 w-full min-w-[70px] rounded border border-input bg-white px-1 text-[11px] focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-muted"
             >
               <option value="">Lot reagen</option>
@@ -225,6 +243,7 @@ export function BarisInput({
               value={nilai.lot_reagen || ""}
               disabled={disabled}
               onChange={(e) => onChange({ lot_reagen: e.target.value })}
+              aria-label={`Lot reagen ${item.test_nama}`}
               placeholder="Lot reagen"
               className="h-7 w-full min-w-[70px] rounded border border-input bg-white px-2 text-[11px] focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-muted"
             />

@@ -141,7 +141,6 @@ export function DataTable({
           ) : null}
           {actions}
           <button type="button" className="dt-export" onClick={() => ekspor(urut)}>
-            <span className="dt-beam" aria-hidden="true" />
             <span>
               <Download aria-hidden="true" />
               Ekspor CSV

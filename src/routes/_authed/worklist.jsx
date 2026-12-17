@@ -36,6 +36,24 @@ export const Route = createFileRoute("/_authed/worklist")({
   head: () => ({ meta: [{ title: "Worklist Hasil · LIS Labkes Purwakarta" }] }),
 });
 
+/** Status order yang masih dikerjakan lab (belum selesai/diserahkan/batal). */
+const STATUS_ORDER_TERBUKA = [
+  "terdaftar",
+  "menunggu_bayar",
+  "sampling",
+  "diterima",
+  "diperiksa",
+  "perlu_sampel_ulang",
+];
+/** Tab yang tetap mengikuti rentang tanggal (riwayat). */
+const TAB_IKUT_RENTANG = ["selesai", "all"];
+
+/** Order lama di luar rentang tanggal hanya ikut di tab pekerjaan yang belum selesai. */
+function ikutTab(row, key) {
+  if (row.luarRentang && TAB_IKUT_RENTANG.includes(key)) return false;
+  return masukTab(row.tampilItem, row.hasilMap, key);
+}
+
 function geser(tgl, hari) {
   const d = new Date(`${tgl}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + hari);
@@ -139,11 +157,26 @@ function WorklistPage() {
   const muat = useCallback(async () => {
     setLoading(true);
     try {
-      const orders = await daftarAktif(
-        "Order",
-        { tgl_order: { $gte: from, $lte: to } },
-        { sort: "-tgl_permintaan", limit: 300 }
-      );
+      // Order dalam rentang tanggal + order lama yang belum selesai (agar pekerjaan tertunda
+      // tidak tersembunyi oleh rentang tanggal; hanya tampil di tab yang belum selesai).
+      const [dalamRentang, tertunda] = await Promise.all([
+        daftarAktif(
+          "Order",
+          { tgl_order: { $gte: from, $lte: to } },
+          { sort: "-tgl_permintaan", limit: 300 }
+        ),
+        daftarAktif(
+          "Order",
+          { tgl_order: { $lt: from }, status: { $in: STATUS_ORDER_TERBUKA } },
+          { sort: "-tgl_permintaan", limit: 300 }
+        ).catch(() => []),
+      ]);
+      const orders = [
+        ...dalamRentang,
+        ...tertunda
+          .filter((o) => !dalamRentang.some((d) => d.id === o.id))
+          .map((o) => ({ ...o, luarRentang: true })),
+      ];
       const ids = orders.map((o) => o.id);
       if (!ids.length) {
         setRows([]);
@@ -228,7 +261,7 @@ function WorklistPage() {
   const tampil = useMemo(() => {
     const kata = q.trim().toLowerCase();
     return kandidat
-      .filter((row) => masukTab(row.tampilItem, row.hasilMap, tab))
+      .filter((row) => ikutTab(row, tab))
       .filter((row) => {
         if (!kata) return true;
         return [row.no_lab, row.nama_pasien, row.no_rm].some((v) =>
@@ -242,10 +275,7 @@ function WorklistPage() {
   const jumlahTab = useMemo(
     () =>
       Object.fromEntries(
-        TAB_WORKLIST.map((t) => [
-          t.key,
-          kandidat.filter((r) => masukTab(r.tampilItem, r.hasilMap, t.key)).length,
-        ])
+        TAB_WORKLIST.map((t) => [t.key, kandidat.filter((r) => ikutTab(r, t.key)).length])
       ),
     [kandidat]
   );
