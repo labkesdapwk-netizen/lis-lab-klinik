@@ -5,9 +5,16 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { Field, Input } from "@/components/common/Field";
 import { DataTable } from "@/components/data/DataTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import { Button } from "@/components/ui/button";
 import { TombolKirimPcare } from "@/components/pcare/TombolKirimPcare";
+import { SerahDialog } from "@/components/order/SerahDialog";
 import { metaStatusPcare } from "@/lib/pcare-bridging";
+import { metaBayar } from "@/lib/kasir";
+import { labelHubungan, labelMediaSerah } from "@/lib/serah";
 import { daftarAktif } from "@/lib/lab-api";
+import { useAuth } from "@/lib/AuthContext";
+import { canSerahHasil } from "@/lib/roles";
+import { cn } from "@/lib/utils";
 import { formatTanggal, formatTanggalWaktu, hariIniJakarta } from "@/lib/format";
 
 export const Route = createFileRoute("/_authed/serah-hasil")({
@@ -21,15 +28,46 @@ function geser(tgl, hari) {
   return d.toISOString().slice(0, 10);
 }
 
+/** Batas awal/akhir hari (WIB) sebagai ISO UTC, untuk menyaring waktu_serah. */
+function awalHariWib(tgl) {
+  return new Date(`${tgl}T00:00:00+07:00`).toISOString();
+}
+
+/** Jumlah hari sejak order dibuat (dibulatkan ke bawah). */
+function hariSejak(iso) {
+  const t = Date.parse(iso || "");
+  if (!Number.isFinite(t)) return null;
+  return Math.max(0, Math.floor((Date.now() - t) / 86400000));
+}
+
+function cocokCari(q, ...nilai) {
+  return nilai.some((v) =>
+    String(v || "")
+      .toLowerCase()
+      .includes(q)
+  );
+}
+
+const TAMPILAN = [
+  ["belum", "Belum diserahkan"],
+  ["sudah", "Sudah diserahkan"],
+];
+
 function SerahHasilPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const bolehSerah = canSerahHasil(user);
+  const [tampilan, setTampilan] = useState("belum");
   const [from, setFrom] = useState(() => geser(hariIniJakarta(), -30));
   const [to, setTo] = useState(() => hariIniJakarta());
   const [orders, setOrders] = useState([]);
+  const [riwayat, setRiwayat] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cari, setCari] = useState("");
+  const [serahOrder, setSerahOrder] = useState(null);
 
-  const muat = useCallback(async () => {
+  // Belum diserahkan: semua yang menunggu, tanpa batas tanggal, supaya hasil lama tidak terlupa.
+  const muatBelum = useCallback(async () => {
     setLoading(true);
     try {
       const list = await daftarAktif(
@@ -37,84 +75,121 @@ function SerahHasilPage() {
         {
           // Selesai = siap diserahkan; diperiksa + hasil_sebagian = hasil sementara bisa dicetak.
           $or: [{ status: "selesai" }, { status: "diperiksa", hasil_sebagian: true }],
-          tgl_order: { $gte: from, $lte: to },
         },
-        { sort: "-tgl_permintaan", limit: 500 }
+        { sort: "tgl_permintaan", limit: 500 }
       );
       setOrders(list);
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  const muatSudah = useCallback(async () => {
+    setLoading(true);
+    try {
+      const serah = await daftarAktif(
+        "Handover",
+        { waktu_serah: { $gte: awalHariWib(from), $lt: awalHariWib(geser(to, 1)) } },
+        { sort: "-waktu_serah", limit: 500 }
+      );
+      const noLab = [...new Set(serah.map((h) => h.no_lab).filter(Boolean))];
+      const ord = noLab.length
+        ? await daftarAktif("Order", { no_lab: { $in: noLab } }, { limit: 500 })
+        : [];
+      const perNoLab = new Map(ord.map((o) => [o.no_lab, o]));
+      setRiwayat(serah.map((h) => ({ ...h, order: perNoLab.get(h.no_lab) || null })));
+    } finally {
+      setLoading(false);
+    }
   }, [from, to]);
+
+  const muat = tampilan === "belum" ? muatBelum : muatSudah;
 
   useEffect(() => {
     muat();
   }, [muat]);
 
-  const rows = useMemo(() => {
-    const q = cari.trim().toLowerCase();
-    if (!q) return orders;
-    return orders.filter(
-      (o) =>
-        String(o.no_lab || "")
-          .toLowerCase()
-          .includes(q) ||
-        String(o.nama_pasien || "")
-          .toLowerCase()
-          .includes(q) ||
-        String(o.no_rm || "")
-          .toLowerCase()
-          .includes(q)
-    );
-  }, [orders, cari]);
+  const q = cari.trim().toLowerCase();
+  const rowsBelum = useMemo(
+    () => (q ? orders.filter((o) => cocokCari(q, o.no_lab, o.nama_pasien, o.no_rm)) : orders),
+    [orders, q]
+  );
+  const rowsSudah = useMemo(
+    () =>
+      q
+        ? riwayat.filter((h) =>
+            cocokCari(q, h.no_lab, h.order?.nama_pasien, h.order?.no_rm, h.diserahkan_ke)
+          )
+        : riwayat,
+    [riwayat, q]
+  );
 
-  const columns = [
+  const jumlahSiap = orders.filter((r) => r.status === "selesai").length;
+
+  const kolomPasien = (o) => (
+    <div>
+      <p className="font-semibold">{o?.nama_pasien || "—"}</p>
+      <p className="tnum text-[11px] text-muted-foreground">{o?.no_rm || "—"}</p>
+    </div>
+  );
+
+  const columnsBelum = [
     {
       key: "no_lab",
       header: "No. Lab",
       sortable: true,
-      render: (r) => <span className="tnum font-semibold">{r.no_lab}</span>,
+      render: (r) => <span className="tnum whitespace-nowrap font-semibold">{r.no_lab}</span>,
+    },
+    { key: "nama_pasien", header: "Pasien", sortable: true, render: kolomPasien },
+    {
+      key: "menunggu",
+      header: "Menunggu",
+      sortable: true,
+      sortValue: (r) => hariSejak(r.tgl_permintaan) ?? -1,
+      render: (r) => {
+        const h = hariSejak(r.tgl_permintaan);
+        return (
+          <div className="whitespace-nowrap">
+            <p
+              className={cn(
+                "tnum font-semibold",
+                h != null && h >= 7 ? "text-amber-800" : "text-foreground"
+              )}
+            >
+              {h == null ? "—" : h === 0 ? "Hari ini" : `${h} hari`}
+            </p>
+            <p className="tnum text-[11px] text-muted-foreground">
+              {formatTanggalWaktu(r.tgl_permintaan)}
+            </p>
+          </div>
+        );
+      },
     },
     {
-      key: "nama_pasien",
-      header: "Pasien",
-      sortable: true,
+      key: "bagian",
+      header: "Pemeriksaan",
       render: (r) => (
         <div>
-          <p className="font-semibold">{r.nama_pasien}</p>
-          <p className="tnum text-[11px] text-muted-foreground">{r.no_rm || "—"}</p>
+          <p>{r.bagian || "—"}</p>
+          <p className="tnum text-[11px] text-muted-foreground">
+            {r.jumlah_tes != null ? `${r.jumlah_tes} tes` : "—"}
+          </p>
         </div>
       ),
     },
-    {
-      key: "tgl_permintaan",
-      header: "Order",
-      sortable: true,
-      sortValue: (r) => r.tgl_permintaan || "",
-      render: (r) => (
-        <span className="tnum text-[11px]">{formatTanggalWaktu(r.tgl_permintaan)}</span>
-      ),
-    },
-    { key: "bagian", header: "Bagian", render: (r) => r.bagian || "—" },
-    {
-      key: "jumlah_tes",
-      header: "Tes",
-      align: "right",
-      render: (r) => <span className="tnum font-semibold">{r.jumlah_tes ?? "—"}</span>,
-    },
     { key: "pengirim_nama", header: "Pengirim", render: (r) => r.pengirim_nama || "—" },
     {
-      key: "status",
-      header: "Status",
-      sortValue: (r) => (r.status === "selesai" ? 0 : 1),
-      render: (r) =>
-        r.status === "selesai" ? (
-          <StatusBadge tone="green">Siap diserahkan</StatusBadge>
-        ) : (
-          <span title="Sebagian hasil sudah divalidasi; hasil sementara dapat dicetak dari detail order">
-            <StatusBadge tone="yellow">Sebagian selesai</StatusBadge>
-          </span>
-        ),
+      key: "status_bayar",
+      header: "Bayar",
+      sortable: true,
+      sortValue: (r) => r.status_bayar || "belum_bayar",
+      render: (r) => (
+        <span className="whitespace-nowrap">
+          <StatusBadge tone={metaBayar(r.status_bayar).tone}>
+            {metaBayar(r.status_bayar).label}
+          </StatusBadge>
+        </span>
+      ),
     },
     {
       key: "pcare",
@@ -131,49 +206,190 @@ function SerahHasilPage() {
           <span className="text-muted-foreground">—</span>
         ),
     },
+    {
+      key: "status",
+      header: bolehSerah ? "Status / aksi" : "Status",
+      sortValue: (r) => (r.status === "selesai" ? 0 : 1),
+      render: (r) =>
+        r.status !== "selesai" ? (
+          <span
+            className="whitespace-nowrap"
+            title="Sebagian hasil sudah divalidasi; hasil sementara dapat dicetak dari detail order"
+          >
+            <StatusBadge tone="yellow">Sebagian selesai</StatusBadge>
+          </span>
+        ) : bolehSerah ? (
+          <Button
+            size="sm"
+            className="h-8 gap-1.5 text-[12px]"
+            aria-label={`Serahkan hasil ${r.no_lab}`}
+            title="Hasil siap diserahkan"
+            onClick={(e) => {
+              e.stopPropagation();
+              setSerahOrder(r);
+            }}
+          >
+            <Handshake className="h-3.5 w-3.5" aria-hidden="true" />
+            Serahkan
+          </Button>
+        ) : (
+          <span className="whitespace-nowrap">
+            <StatusBadge tone="green">Siap diserahkan</StatusBadge>
+          </span>
+        ),
+    },
   ];
+
+  const columnsSudah = [
+    {
+      key: "no_lab",
+      header: "No. Lab",
+      sortable: true,
+      render: (r) => <span className="tnum whitespace-nowrap font-semibold">{r.no_lab}</span>,
+    },
+    {
+      key: "pasien",
+      header: "Pasien",
+      sortValue: (r) => r.order?.nama_pasien || "",
+      sortable: true,
+      render: (r) => kolomPasien(r.order),
+    },
+    {
+      key: "diserahkan_ke",
+      header: "Diserahkan kepada",
+      sortable: true,
+      render: (r) => (
+        <div>
+          <p className="font-semibold">{r.diserahkan_ke || "—"}</p>
+          <p className="text-[11px] text-muted-foreground">{labelHubungan(r.hubungan)}</p>
+        </div>
+      ),
+    },
+    { key: "media", header: "Media", render: (r) => labelMediaSerah(r.media) },
+    {
+      key: "waktu_serah",
+      header: "Waktu serah",
+      sortable: true,
+      render: (r) => (
+        <span className="tnum whitespace-nowrap text-[12px]">
+          {formatTanggalWaktu(r.waktu_serah)}
+        </span>
+      ),
+    },
+    {
+      key: "penyerah_email",
+      header: "Petugas",
+      render: (r) => <span className="text-[12px]">{r.penyerah_email || "—"}</span>,
+    },
+  ];
+
+  const belum = tampilan === "belum";
 
   return (
     <div>
       <PageHeader
         title="Serah Hasil"
-        description="Order selesai yang hasilnya belum diserahkan, serta order sebagian selesai (hasil sementara)"
+        description="Hasil yang menunggu diambil (termasuk hasil sementara) dan riwayat penyerahan"
         actions={
           <span className="inline-flex items-center gap-1.5 rounded border border-border bg-card px-2 py-1 text-[12px]">
-            <Handshake className="h-3.5 w-3.5 text-primary" />
-            <span className="tnum font-bold">
-              {rows.filter((r) => r.status === "selesai").length}
-            </span>
-            <span className="text-muted-foreground">menunggu serah</span>
+            <Handshake className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <span className="tnum font-bold">{jumlahSiap}</span>
+            <span className="text-muted-foreground">siap diserahkan</span>
           </span>
         }
       />
 
       <div className="mb-3 flex flex-wrap items-end gap-2 rounded border border-border bg-card p-2">
-        <Field label="Dari tanggal" className="w-[140px]">
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </Field>
-        <Field label="Sampai" className="w-[140px]">
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        </Field>
-        <p className="ml-auto pb-1 text-[11px] text-muted-foreground">
-          Klik baris untuk membuka detail order dan menyerahkan hasil
-        </p>
+        <div role="radiogroup" aria-label="Tampilan" className="flex flex-wrap gap-1.5 pb-0.5">
+          {TAMPILAN.map(([v, l]) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={tampilan === v}
+              onClick={() => setTampilan(v)}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold",
+                tampilan === v
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-card text-foreground hover:bg-muted"
+              )}
+            >
+              {l}
+              {v === "belum" ? (
+                <span
+                  className={cn(
+                    "tnum rounded-full px-1.5 text-[11px]",
+                    tampilan === v ? "bg-white/20" : "bg-muted"
+                  )}
+                >
+                  {orders.length}
+                </span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+        {belum ? (
+          <p className="ml-auto pb-1 text-[11px] text-muted-foreground">
+            Semua hasil yang belum diambil ditampilkan, dari yang paling lama menunggu
+          </p>
+        ) : (
+          <>
+            <Field label="Diserahkan dari" className="w-[140px]">
+              <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            </Field>
+            <Field label="Sampai" className="w-[140px]">
+              <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            </Field>
+          </>
+        )}
       </div>
 
-      <DataTable
-        title="Daftar serah hasil"
-        meta={`${formatTanggal(from)} – ${formatTanggal(to)}`}
-        columns={columns}
-        rows={rows}
-        loading={loading}
-        search={cari}
-        onSearchChange={setCari}
-        searchPlaceholder="Cari No. Lab / nama pasien…"
-        exportName="serah-hasil"
-        emptyTitle="Tidak ada order siap diserahkan"
-        emptyText="Order muncul di sini setelah seluruh hasil divalidasi dan nilai kritis dilaporkan."
-        onRowClick={(r) => navigate({ to: "/order/$orderId", params: { orderId: r.id } })}
+      {belum ? (
+        <DataTable
+          key="belum"
+          title="Menunggu diserahkan"
+          meta={`${rowsBelum.length} order`}
+          columns={columnsBelum}
+          rows={rowsBelum}
+          loading={loading}
+          search={cari}
+          onSearchChange={setCari}
+          searchPlaceholder="No. Lab, nama, No. RM"
+          exportName="serah-hasil-menunggu"
+          emptyTitle="Tidak ada hasil yang menunggu diserahkan"
+          emptyText="Order muncul di sini setelah seluruh hasil divalidasi dan nilai kritis dilaporkan."
+          onRowClick={(r) => navigate({ to: "/order/$orderId", params: { orderId: r.id } })}
+        />
+      ) : (
+        <DataTable
+          key="sudah"
+          title="Riwayat serah hasil"
+          meta={`${formatTanggal(from)} – ${formatTanggal(to)}`}
+          columns={columnsSudah}
+          rows={rowsSudah}
+          loading={loading}
+          search={cari}
+          onSearchChange={setCari}
+          searchPlaceholder="No. Lab, nama, penerima"
+          exportName="serah-hasil-riwayat"
+          emptyTitle="Belum ada penyerahan pada rentang ini"
+          emptyText="Ubah rentang tanggal untuk melihat penyerahan sebelumnya."
+          onRowClick={(r) =>
+            r.order?.id
+              ? navigate({ to: "/order/$orderId", params: { orderId: r.order.id } })
+              : undefined
+          }
+        />
+      )}
+
+      <SerahDialog
+        open={!!serahOrder}
+        onOpenChange={(o) => {
+          if (!o) setSerahOrder(null);
+        }}
+        order={serahOrder}
+        onSaved={muatBelum}
       />
     </div>
   );

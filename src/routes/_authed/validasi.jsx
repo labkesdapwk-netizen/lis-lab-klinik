@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -23,6 +23,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { canLihatFasilitas } from "@/lib/roles";
 import { formatJamMenit, formatTanggalWaktu } from "@/lib/format";
 import { usiaTeks } from "@/lib/waktu";
+import { cn } from "@/lib/utils";
 import { daftarValidasiFn, validasiHasilFn } from "@/lib/server-fns";
 
 export const Route = createFileRoute("/_authed/validasi")({
@@ -130,6 +131,20 @@ function KartuOrder({ paket, sip, proses, onValidasi, onSelesaiPcare }) {
   );
 }
 
+const SARING = [
+  ["semua", "Semua"],
+  ["cito", "Cito"],
+  ["kritis", "Ada kritis"],
+  ["abnormal", "Ada abnormal"],
+];
+
+function cocokSaring(paket, saring) {
+  if (saring === "semua") return true;
+  if (saring === "cito") return paket.order.prioritas === "cito";
+  const { kritis, abnormal } = ringkasValidasi(paket.items.filter((i) => i.hasil));
+  return saring === "kritis" ? kritis.length > 0 : abnormal.length > 0 || kritis.length > 0;
+}
+
 function ValidasiPage() {
   const { user } = useAuth();
   const muat = useServerFn(daftarValidasiFn);
@@ -141,6 +156,7 @@ function ValidasiPage() {
   const [antrian, setAntrian] = useState([]);
   const [aktif, setAktif] = useState(null);
   const [konfirmasi, setKonfirmasi] = useState(null);
+  const [saring, setSaring] = useState("semua");
 
   const isi = useCallback(async () => {
     setLoading(true);
@@ -190,13 +206,27 @@ function ValidasiPage() {
   }
 
   const sip = data?.sip;
-  const orders = data?.orders || [];
+  const orders = useMemo(() => data?.orders || [], [data]);
+  const jumlah = useMemo(
+    () =>
+      Object.fromEntries(SARING.map(([v]) => [v, orders.filter((p) => cocokSaring(p, v)).length])),
+    [orders]
+  );
+  const tampil = orders.filter((p) => cocokSaring(p, saring));
+  const totalHasil = orders.reduce(
+    (n, p) => n + p.items.filter((i) => i.hasil?.status === "diverifikasi").length,
+    0
+  );
 
   return (
     <div>
       <PageHeader
         title="Validasi Hasil"
-        description="Hasil yang sudah diverifikasi dan menunggu validasi. Validator wajib punya SIP berlaku."
+        description={
+          orders.length
+            ? `${orders.length} order · ${totalHasil} hasil menunggu validasi. Validator wajib punya SIP berlaku.`
+            : "Hasil yang sudah diverifikasi dan menunggu validasi. Validator wajib punya SIP berlaku."
+        }
         actions={
           sip?.ok ? <StatusBadge tone="green">{`SIP ${sip.no_sip} berlaku`}</StatusBadge> : null
         }
@@ -224,7 +254,39 @@ function ValidasiPage() {
         </p>
       ) : (
         <div className="space-y-3">
-          {orders.map((paket) => (
+          <div role="radiogroup" aria-label="Saring order" className="flex flex-wrap gap-1.5">
+            {SARING.map(([v, l]) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={saring === v}
+                onClick={() => setSaring(v)}
+                className={cn(
+                  "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold",
+                  saring === v
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-foreground hover:bg-muted"
+                )}
+              >
+                {l}
+                <span
+                  className={cn(
+                    "tnum rounded-full px-1.5 text-[11px]",
+                    saring === v ? "bg-white/20" : "bg-muted"
+                  )}
+                >
+                  {jumlah[v]}
+                </span>
+              </button>
+            ))}
+          </div>
+          {!tampil.length ? (
+            <p className="rounded border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
+              Tidak ada order untuk saringan ini.
+            </p>
+          ) : null}
+          {tampil.map((paket) => (
             <KartuOrder
               key={paket.order.id}
               paket={paket}

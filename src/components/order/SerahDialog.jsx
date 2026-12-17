@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Handshake, Loader2 } from "lucide-react";
+import { AlertTriangle, Handshake, Loader2 } from "lucide-react";
+import { base44 } from "@/api/base44Client";
 import {
   Dialog,
   DialogContent,
@@ -14,12 +15,20 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/common/Field";
 import QuickTextTextarea from "@/components/quicktext/QuickTextTextarea";
 import { serahkanHasilFn } from "@/lib/server-fns";
-import {
-  HUBUNGAN_SERAH,
-  IDENTITAS_SERAH,
-  LABEL_IDENTITAS,
-  MEDIA_SERAH,
-} from "@/lib/serah";
+import { HUBUNGAN_SERAH, IDENTITAS_SERAH, LABEL_IDENTITAS, MEDIA_SERAH } from "@/lib/serah";
+import { samarkanNomor } from "@/lib/nik-samar";
+import { formatTanggal } from "@/lib/format";
+import { metaBayar } from "@/lib/kasir";
+
+/** Data pembanding tiap identitas; kosong = tidak bisa dicocokkan. */
+function nilaiIdentitas(order, nik) {
+  return {
+    nama: order?.nama_pasien || "",
+    tgl_lahir: order?.tgl_lahir ? formatTanggal(order.tgl_lahir) : "",
+    no_registrasi: [order?.no_lab, order?.no_rm].filter(Boolean).join(" / "),
+    nik: nik ? samarkanNomor(nik) : "",
+  };
+}
 
 /** Form serah hasil — wajib mencocokkan tepat 2 identitas. */
 export function SerahDialog({ open, onOpenChange, order, onSaved }) {
@@ -29,6 +38,7 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
   const [media, setMedia] = useState("cetak_langsung");
   const [catatan, setCatatan] = useState("");
   const [busy, setBusy] = useState(false);
+  const [nik, setNik] = useState("");
   const simpan = useServerFn(serahkanHasilFn);
 
   useEffect(() => {
@@ -38,7 +48,21 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
     setDicek([]);
     setMedia("cetak_langsung");
     setCatatan("");
-  }, [open]);
+    setNik("");
+    if (!order?.patient_id) return;
+    let batal = false;
+    base44.entities.Patient.get(order.patient_id)
+      .then((p) => {
+        if (!batal) setNik(p?.nik || "");
+      })
+      .catch(() => {});
+    return () => {
+      batal = true;
+    };
+  }, [open, order?.patient_id]);
+
+  const nilai = nilaiIdentitas(order, nik);
+  const belumBayar = (order?.status_bayar || "belum_bayar") === "belum_bayar";
 
   function toggle(nilai) {
     setDicek((prev) => {
@@ -79,12 +103,24 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
         <DialogHeader>
           <DialogTitle>Serahkan hasil</DialogTitle>
           <DialogDescription>
-            {order?.no_lab} · {order?.nama_pasien}. Cocokkan tepat 2 identitas sebelum hasil
-            diserahkan.
+            {order?.no_lab} · {order?.nama_pasien}. Minta penerima menyebutkan identitas pasien,
+            lalu cocokkan dengan data di bawah.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2.5">
+          {belumBayar ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded border border-amber-300 bg-amber-50 px-2.5 py-2 text-[12px] text-amber-900"
+            >
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                Status bayar order ini: <b>{metaBayar(order?.status_bayar).label}</b>. Pastikan
+                pembayaran sudah beres sebelum hasil diserahkan.
+              </span>
+            </div>
+          ) : null}
           <Field label="Diserahkan kepada" required>
             <Input
               value={nama}
@@ -119,35 +155,49 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
             <p className="mb-1 text-[12px] font-semibold text-foreground">
               Identitas yang dicocokkan<span className="ml-0.5 text-red-600">*</span>
             </p>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid gap-1.5 sm:grid-cols-2">
               {IDENTITAS_SERAH.map((v) => {
                 const aktif = dicek.includes(v);
-                const penuh = dicek.length >= 2 && !aktif;
+                const kosong = !nilai[v];
+                const penuh = (dicek.length >= 2 && !aktif) || kosong;
                 return (
                   <label
                     key={v}
                     className={
-                      "flex items-center gap-2 rounded border px-2 py-1.5 text-[12px] " +
+                      "flex items-start gap-2 rounded border px-2 py-1.5 text-[12px] " +
                       (aktif
-                        ? "border-primary bg-accent font-semibold"
+                        ? "border-primary bg-accent"
                         : penuh
-                        ? "border-border bg-muted/50 text-muted-foreground"
-                        : "border-border bg-white")
+                          ? "border-border bg-muted/50 text-muted-foreground"
+                          : "border-border bg-white")
                     }
                   >
                     <input
                       type="checkbox"
+                      className="mt-0.5"
                       checked={aktif}
                       disabled={penuh}
                       onChange={() => toggle(v)}
                     />
-                    {LABEL_IDENTITAS[v]}
+                    <span className="min-w-0">
+                      <span className={"block " + (aktif ? "font-semibold" : "")}>
+                        {LABEL_IDENTITAS[v]}
+                      </span>
+                      <span className="tnum block break-words font-semibold text-foreground">
+                        {kosong ? (
+                          <span className="font-normal text-muted-foreground">Tidak tercatat</span>
+                        ) : (
+                          nilai[v]
+                        )}
+                      </span>
+                    </span>
                   </label>
                 );
               })}
             </div>
             <p className="mt-1 text-[11px] text-muted-foreground">
-              {dicek.length}/2 identitas dipilih — tombol Simpan aktif setelah tepat 2.
+              Centang hanya yang disebutkan penerima dan sama persis dengan data di atas (
+              {dicek.length}/2 dipilih). Tombol Simpan aktif setelah tepat 2.
             </p>
           </div>
 
