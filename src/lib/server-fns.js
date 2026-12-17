@@ -831,6 +831,7 @@ export const serahkanHasilFn = createServerFn({ method: "POST" })
         .min(1)
         .max(4),
       media: z.enum(["cetak_langsung", "whatsapp", "email", "kurir"]),
+      identitas_penerima: z.string().max(60).optional(),
       catatan: z.string().max(500).optional(),
     })
   )

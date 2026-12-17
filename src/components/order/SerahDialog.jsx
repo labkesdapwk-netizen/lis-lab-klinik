@@ -20,6 +20,13 @@ import { samarkanNomor } from "@/lib/nik-samar";
 import { formatTanggal } from "@/lib/format";
 import { metaBayar } from "@/lib/kasir";
 
+const PETUNJUK_MEDIA = {
+  cetak_langsung: "Lembar hasil dicetak dan diberikan langsung.",
+  whatsapp: "Kirim file hasil lewat WhatsApp secara manual, lalu catat nomornya di Catatan.",
+  email: "Kirim file hasil lewat email secara manual, lalu catat alamatnya di Catatan.",
+  kurir: "Catat nama kurir di Catatan.",
+};
+
 /** Data pembanding tiap identitas; kosong = tidak bisa dicocokkan. */
 function nilaiIdentitas(order, nik) {
   return {
@@ -37,9 +44,11 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
   const [dicek, setDicek] = useState([]);
   const [media, setMedia] = useState("cetak_langsung");
   const [catatan, setCatatan] = useState("");
+  const [idPenerima, setIdPenerima] = useState("");
   const [busy, setBusy] = useState(false);
   const [nik, setNik] = useState("");
   const simpan = useServerFn(serahkanHasilFn);
+  const bukanPasien = hubungan !== "pasien_sendiri";
 
   useEffect(() => {
     if (!open) return;
@@ -48,6 +57,7 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
     setDicek([]);
     setMedia("cetak_langsung");
     setCatatan("");
+    setIdPenerima("");
     setNik("");
     if (!order?.patient_id) return;
     let batal = false;
@@ -82,6 +92,7 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
           hubungan,
           identitas_dicek: dicek,
           media,
+          identitas_penerima: bukanPasien ? idPenerima.trim() : "",
           catatan: catatan.trim(),
         },
       });
@@ -95,7 +106,10 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
     }
   }
 
-  const valid = nama.trim().length > 0 && dicek.length === 2;
+  const valid =
+    nama.trim().length > 0 &&
+    dicek.length === 2 &&
+    (hubungan !== "keluarga" || idPenerima.trim().length > 0);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -140,7 +154,7 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
                 ))}
               </Select>
             </Field>
-            <Field label="Media penyerahan" required>
+            <Field label="Media penyerahan" required hint={PETUNJUK_MEDIA[media]}>
               <Select value={media} onChange={(e) => setMedia(e.target.value)}>
                 {MEDIA_SERAH.map((m) => (
                   <option key={m.value} value={m.value}>
@@ -150,6 +164,21 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
               </Select>
             </Field>
           </div>
+
+          {bukanPasien ? (
+            <Field
+              label="No. identitas penerima"
+              required={hubungan === "keluarga"}
+              hint="KTP, SIM, atau kartu pegawai orang yang mengambil hasil."
+            >
+              <Input
+                value={idPenerima}
+                maxLength={60}
+                placeholder="Nomor kartu identitas penerima"
+                onChange={(e) => setIdPenerima(e.target.value)}
+              />
+            </Field>
+          ) : null}
 
           <div>
             <p className="mb-1 text-[12px] font-semibold text-foreground">
@@ -197,7 +226,7 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
             </div>
             <p className="mt-1 text-[11px] text-muted-foreground">
               Centang hanya yang disebutkan penerima dan sama persis dengan data di atas (
-              {dicek.length}/2 dipilih). Tombol Simpan aktif setelah tepat 2.
+              {dicek.length}/2 dipilih). Tombol Serahkan hasil aktif setelah tepat 2.
             </p>
           </div>
 
@@ -221,9 +250,9 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
             {busy ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Handshake className="h-3.5 w-3.5" />
+              <Handshake className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-            Simpan
+            Serahkan hasil
           </Button>
         </DialogFooter>
       </DialogContent>

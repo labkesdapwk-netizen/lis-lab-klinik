@@ -53,6 +53,10 @@
         "yellow"
       ]
     },
+    "identitas_penerima": {
+      "type": "string",
+      "title": "No. identitas penerima (bila bukan pasien sendiri)"
+    },
     "penyerah_email": {
       "type": "string",
       "title": "Penyerah (email)"
