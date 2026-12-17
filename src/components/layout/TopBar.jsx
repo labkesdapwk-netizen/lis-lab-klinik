@@ -85,6 +85,7 @@ export function TopBar({ user, onOpenMenu }) {
         size="sm"
         className="h-8 gap-1.5 rounded-xl px-2.5 text-[12px]"
         title="Ganti password"
+        aria-label="Ganti password"
       >
         <Link to="/ganti-password">
           <KeyRound className="h-3.5 w-3.5" />
@@ -96,6 +97,7 @@ export function TopBar({ user, onOpenMenu }) {
         variant="outline"
         size="sm"
         className="h-8 gap-1.5 rounded-xl px-2.5 text-[12px]"
+        aria-label="Keluar"
         onClick={() => {
           keluarPetugas();
           logout();

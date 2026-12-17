@@ -15,7 +15,13 @@ export function TabelHasil({ items = [], aksi, showStatus = true, showDelta = tr
   }
 
   return (
-    <div className="overflow-x-auto rounded border border-border">
+    // tabIndex: bisa digeser dengan keyboard bila tabel lebih lebar dari layar.
+    <div
+      className="overflow-x-auto rounded border border-border"
+      tabIndex={0}
+      role="region"
+      aria-label="Tabel hasil pemeriksaan"
+    >
       <table className="w-full text-[12px]">
         <thead>
           <tr className="border-b border-border bg-muted/60 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
@@ -23,8 +29,10 @@ export function TabelHasil({ items = [], aksi, showStatus = true, showDelta = tr
             <th className="px-2.5 py-1.5 font-semibold">Hasil</th>
             <th className="px-2.5 py-1.5 font-semibold">Rujukan</th>
             {showDelta ? <th className="px-2.5 py-1.5 font-semibold">Sebelumnya</th> : null}
-            <th className="px-2.5 py-1.5 font-semibold">Flag</th>
-            {showStatus ? <th className="px-2.5 py-1.5 font-semibold">Status</th> : null}
+            <th className="hidden px-2.5 py-1.5 font-semibold sm:table-cell">Flag</th>
+            {showStatus ? (
+              <th className="hidden px-2.5 py-1.5 font-semibold sm:table-cell">Status</th>
+            ) : null}
             {aksi ? <th className="px-2.5 py-1.5 font-semibold" /> : null}
           </tr>
         </thead>
@@ -32,12 +40,14 @@ export function TabelHasil({ items = [], aksi, showStatus = true, showDelta = tr
           {items.map((it) => {
             const h = it.hasil;
             const m = metaHasilStatus(h?.status);
+            const flag = h?.flag || "N";
+            const abnormal = !h?.is_kritis && flag !== "N";
             return (
               <tr
                 key={it.id}
                 className={cn(
                   "border-b border-border align-top last:border-0",
-                  h?.is_kritis && "bg-red-50"
+                  h?.is_kritis ? "bg-red-50" : abnormal && "bg-amber-50"
                 )}
               >
                 <td className="px-2.5 py-1.5">
@@ -67,6 +77,11 @@ export function TabelHasil({ items = [], aksi, showStatus = true, showDelta = tr
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}
+                  {/* Di HP kolom Flag/Status disembunyikan: tampilkan di bawah nilai. */}
+                  <div className="mt-0.5 flex flex-wrap gap-1 sm:hidden">
+                    {flag !== "N" || h?.is_kritis ? <FlagBadge flag={flag} /> : null}
+                    {showStatus && h ? <StatusBadge tone={m.tone}>{m.label}</StatusBadge> : null}
+                  </div>
                   {h?.catatan ? (
                     <p className="text-[10px] text-muted-foreground">{h.catatan}</p>
                   ) : null}
@@ -81,11 +96,15 @@ export function TabelHasil({ items = [], aksi, showStatus = true, showDelta = tr
                     <DeltaCell item={it} angkaBaru={h?.nilai_angka} />
                   </td>
                 ) : null}
-                <td className="px-2.5 py-1.5">
-                  <FlagBadge flag={h?.flag || "N"} />
+                <td className="hidden px-2.5 py-1.5 sm:table-cell">
+                  {flag === "N" && !h?.is_kritis ? (
+                    <span className="text-[11px] text-muted-foreground">Normal</span>
+                  ) : (
+                    <FlagBadge flag={flag} />
+                  )}
                 </td>
                 {showStatus ? (
-                  <td className="px-2.5 py-1.5">
+                  <td className="hidden px-2.5 py-1.5 sm:table-cell">
                     <StatusBadge tone={m.tone}>{m.label}</StatusBadge>
                     {h?.versi > 1 ? (
                       <p className="mt-0.5 text-[10px] text-muted-foreground">versi {h.versi}</p>
