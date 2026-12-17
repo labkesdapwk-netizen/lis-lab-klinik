@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { formatTanggal } from "@/lib/format";
 import { deltaPersen, deltaSignifikan, hitungFlag, pilihanCepat, teksHasil } from "@/lib/hasil";
 import { FlagBadge } from "@/components/hasil/FlagBadge";
@@ -48,6 +49,11 @@ export function BarisInput({
   const kualitatif = test?.tipe_hasil === "kualitatif";
   const opsi = Array.isArray(test?.opsi_hasil) ? test.opsi_hasil.filter(Boolean) : [];
   const chips = kualitatif && !opsi.length ? pilihanCepat(test) : [];
+  // Satu kontrol untuk hasil kualitatif: pilihan baku; kotak ketik hanya bila memilih "Lainnya".
+  const teksSekarang = String(nilai.teks ?? "");
+  const diLuarOpsi = teksSekarang.trim() !== "" && !opsi.includes(teksSekarang);
+  const [ketikManual, setKetikManual] = useState(false);
+  const modeManual = opsi.length > 0 && (ketikManual || diLuarOpsi);
 
   const kodeTes = test?.kode;
   const opsiReagen = (reagen || []).filter((r) =>
@@ -103,28 +109,40 @@ export function BarisInput({
           <div className="space-y-1">
             {opsi.length ? (
               <select
-                value={opsi.includes(String(nilai.teks || "")) ? nilai.teks : ""}
+                value={modeManual ? "__lain" : teksSekarang}
                 disabled={disabled}
-                onChange={(e) => onChange({ teks: e.target.value })}
-                aria-label={`Pilih hasil ${item.test_nama}`}
+                onChange={(e) => {
+                  if (e.target.value === "__lain") {
+                    setKetikManual(true);
+                    onChange({ teks: "" });
+                  } else {
+                    setKetikManual(false);
+                    onChange({ teks: e.target.value });
+                  }
+                }}
+                aria-label={`Hasil ${item.test_nama}`}
                 className="h-8 w-full min-w-[130px] rounded border border-input bg-white px-1.5 text-[12px] font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-muted"
               >
-                <option value="">— Pilih hasil —</option>
+                <option value="">Pilih hasil</option>
                 {opsi.map((o) => (
                   <option key={o} value={o}>
                     {o}
                   </option>
                 ))}
+                <option value="__lain">Lainnya (ketik)</option>
               </select>
             ) : null}
-            <input
-              value={nilai.teks || ""}
-              disabled={disabled}
-              onChange={(e) => onChange({ teks: e.target.value })}
-              aria-label={`${opsi.length ? "Ketik manual hasil" : "Hasil"} ${item.test_nama}`}
-              placeholder={opsi.length ? "Atau ketik manual" : "Nilai / pilih cepat"}
-              className="h-8 w-full min-w-[130px] rounded border border-input bg-white px-2 text-[12px] font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-muted"
-            />
+            {!opsi.length || modeManual ? (
+              <input
+                value={teksSekarang}
+                disabled={disabled}
+                autoFocus={ketikManual && !teksSekarang}
+                onChange={(e) => onChange({ teks: e.target.value })}
+                aria-label={`${opsi.length ? "Hasil lain" : "Hasil"} ${item.test_nama}`}
+                placeholder={opsi.length ? "Ketik hasil" : "Nilai / pilih cepat"}
+                className="h-8 w-full min-w-[130px] rounded border border-input bg-white px-2 text-[12px] font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-muted"
+              />
+            ) : null}
           </div>
         ) : (
           <div className="flex items-center gap-1">
@@ -171,7 +189,7 @@ export function BarisInput({
           item.test?.nilai_bawaan &&
           nilai.teks === item.test.nilai_bawaan ? (
             <span className="text-[10px] font-semibold text-amber-700">
-              nilai bawaan — ubah bila tidak normal
+              nilai bawaan, ubah bila tidak normal
             </span>
           ) : null}
         </div>

@@ -342,7 +342,7 @@ function WorklistPage() {
             <div className="min-w-0 max-w-[420px] space-y-0.5">
               {progresBagian(r.tampilItem, r.hasilMap).map((p) => (
                 <p key={p.bagian} className="text-[12px] leading-snug">
-                  <b className="text-slate-500">{p.kode}</b>{" "}
+                  <b className="text-slate-500">{p.singkat}</b>{" "}
                   {r.tampilItem
                     .filter((i) => (i.bagian || "Lainnya") === p.bagian)
                     .map((i) => i.test_nama)
@@ -367,17 +367,18 @@ function WorklistPage() {
     },
     {
       key: "progres",
-      header: "Progres",
+      header: "Terisi per bagian",
       exportValue: (r) =>
         progresBagian(r.tampilItem, r.hasilMap)
-          .map((p) => `${p.kode} ${p.terisi}/${p.total}`)
+          .map((p) => `${p.singkat} ${p.terisi}/${p.total}`)
           .join(" · "),
       render: (r) => (
         <div className="flex flex-wrap gap-1">
           {progresBagian(r.tampilItem, r.hasilMap).map((p) => (
             <span
               key={p.bagian}
-              title={`${p.bagian}: ${p.terisi} dari ${p.total} terisi, ${p.valid} divalidasi`}
+              title={`${p.bagian}: ${p.terisi} dari ${p.total} tes terisi, ${p.valid} divalidasi`}
+              aria-label={`${p.bagian}: ${p.terisi} dari ${p.total} tes terisi, ${p.valid} divalidasi`}
               className={cn(
                 "tnum inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-semibold",
                 p.valid === p.total
@@ -389,7 +390,7 @@ function WorklistPage() {
                       : "border-border bg-muted text-muted-foreground"
               )}
             >
-              {p.kode} {p.terisi}/{p.total}
+              {p.singkat} {p.terisi}/{p.total}
             </span>
           ))}
         </div>
@@ -444,7 +445,7 @@ function WorklistPage() {
     <div>
       <PageHeader
         title="Worklist Hasil"
-        description="Hanya pemeriksaan yang spesimennya sudah diterima (atau pemeriksaan langsung yang sudah dibayar) · cito di atas dan ditandai merah"
+        description="Spesimen yang sudah diterima dan pemeriksaan langsung yang sudah dibayar. Cito tampil paling atas."
         actions={
           bolehInput ? (
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setImpor(true)}>
@@ -531,7 +532,7 @@ function WorklistPage() {
           )}
           exportName="worklist-hasil"
           emptyTitle="Tidak ada pemeriksaan"
-          emptyText="Ubah rentang tanggal, bagian, atau tab — worklist hanya memuat order dengan spesimen diterima atau pemeriksaan langsung yang sudah dibayar."
+          emptyText="Coba ubah rentang tanggal, bagian, atau tab. Worklist memuat order yang spesimennya sudah diterima, atau pemeriksaan langsung yang sudah dibayar."
         />
       </div>
       <p className="mt-1.5 text-[11px] text-muted-foreground">

@@ -84,8 +84,8 @@ export function HasilPanel({ orderId, onChanged }) {
             <div className="flex items-start gap-2 rounded border border-red-300 bg-red-50 px-2.5 py-2 text-[12px] font-semibold text-red-800">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                {belumLapor.length} hasil kritis sudah divalidasi tetapi belum dilaporkan — order
-                tidak dapat ditandai selesai sebelum dilaporkan.
+                {belumLapor.length} hasil kritis sudah divalidasi tetapi belum dilaporkan. Order
+                baru bisa ditandai selesai setelah dilaporkan.
               </span>
             </div>
           ) : null}
